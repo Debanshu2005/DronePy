@@ -78,6 +78,11 @@ class TrainingAssetsTests(unittest.TestCase):
         examples = planner_dataset.load_jsonl(TRAINING_DIR / "examples" / "full_planner_dataset.jsonl")
         self.assertGreaterEqual(len(examples), 50)
 
+    def test_v2_real_world_dataset_validates(self) -> None:
+        planner_dataset = load_training_module()
+        examples = planner_dataset.load_jsonl(TRAINING_DIR / "examples" / "full_planner_dataset_v2.jsonl")
+        self.assertGreaterEqual(len(examples), 70)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -54,6 +54,10 @@ def validate_example(example: dict[str, Any]) -> None:
         raise ValueError("Example hardware must be an object.")
     if "fc" not in hardware or "sensors" not in hardware:
         raise ValueError("Example hardware must include 'fc' and 'sensors'.")
+    if not isinstance(hardware["fc"], dict):
+        raise ValueError("Example hardware.fc must be an object.")
+    if "controller_family" not in hardware["fc"] and "family" not in hardware["fc"]:
+        raise ValueError("Example hardware.fc must include 'controller_family' or 'family'.")
     if not isinstance(hardware["sensors"], list):
         raise ValueError("Example hardware.sensors must be a list.")
 
@@ -78,9 +82,10 @@ def build_prompt(example: dict[str, Any]) -> str:
     validate_example(example)
 
     fc = example["hardware"]["fc"]
+    controller_family = fc["controller_family"] if "controller_family" in fc else fc["family"]
     return build_planner_prompt(
         instruction=example["instruction"],
-        controller_family=fc["controller_family"],
+        controller_family=controller_family,
         armed=fc["armed"],
         battery_voltage=fc["battery_voltage"],
         sensors=example["hardware"]["sensors"],
