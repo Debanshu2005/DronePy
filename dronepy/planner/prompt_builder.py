@@ -45,4 +45,8 @@ Max duration: {behavior['max_mission_duration_min']}min
 Return valid JSON only.
 Use a short plan with at most 5 steps.
 Prefer high-level actions only.
+Use lowercase device names like fc, camera, thermal, gps, lora, imu.
+Set warning to null unless there is a real operational warning.
+For battery emergencies, return rtl only.
+For missing required payloads or unreachable controllers, return abort only.
 Do not explain the plan outside the JSON object."""

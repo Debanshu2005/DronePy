@@ -63,11 +63,27 @@ The repo now includes a `training/` folder with:
 
 - planner dataset schema
 - example JSONL mission data
+- planner evaluation prompts and evaluator
 - LoRA fine-tuning script
 - LoRA merge script
 - GGUF export instructions aligned to DronePy's planner prompt format
 
 Start with [training/README.md](D:/CityGrid/my-project/DronePy/training/README.md).
+
+### Evaluate A Trained Planner
+
+Run the curated evaluator against the active model:
+
+```bash
+python training/evaluate_planner.py --config config.json --cases training/eval_prompts.jsonl
+```
+
+This is useful before deploying a new model to the drone or Raspberry Pi.
+
+### Raspberry Pi Deployment
+
+Use [config.pi.example.json](D:/CityGrid/my-project/DronePy/config.pi.example.json) as a starting config and follow
+[training/PI_DEPLOYMENT.md](D:/CityGrid/my-project/DronePy/training/PI_DEPLOYMENT.md) for the Pi runtime path.
 
 ## Next Steps
 

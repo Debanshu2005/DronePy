@@ -83,6 +83,29 @@ class TrainingAssetsTests(unittest.TestCase):
         examples = planner_dataset.load_jsonl(TRAINING_DIR / "examples" / "full_planner_dataset_v2.jsonl")
         self.assertGreaterEqual(len(examples), 70)
 
+    def test_v3_failure_driven_dataset_validates(self) -> None:
+        planner_dataset = load_training_module()
+        examples = planner_dataset.load_jsonl(TRAINING_DIR / "examples" / "failure_driven_dataset_v3.jsonl")
+        self.assertGreaterEqual(len(examples), 15)
+
+    def test_v4_failure_driven_dataset_validates(self) -> None:
+        planner_dataset = load_training_module()
+        examples = planner_dataset.load_jsonl(TRAINING_DIR / "examples" / "failure_driven_dataset_v4.jsonl")
+        self.assertGreaterEqual(len(examples), 20)
+
+    def test_eval_prompt_set_validates(self) -> None:
+        records = [
+            __import__("json").loads(line)
+            for line in (TRAINING_DIR / "eval_prompts.jsonl").read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+        self.assertGreaterEqual(len(records), 8)
+        for record in records:
+            self.assertIn("instruction", record)
+            self.assertIn("expected_task", record)
+            self.assertIn("required_actions", record)
+            self.assertIn("max_steps", record)
+
 
 if __name__ == "__main__":
     unittest.main()
