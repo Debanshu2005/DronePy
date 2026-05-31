@@ -11,8 +11,13 @@
         "name": "camera",
         "type": "rgb_camera",
         "path": "/dev/video0",
-        "resolution": [1280, 720],
-        "formats": ["MJPG"]
+        "resolution": [
+          1280,
+          720
+        ],
+        "formats": [
+          "MJPG"
+        ]
       },
       {
         "name": "thermal",
@@ -51,10 +56,13 @@
     "log_interval_sec": 5
   },
   "planner": {
-    "model_path": "models/drone_slm.gguf",
+    "model_path": "models/drone_slm-q4_k_m-v2.gguf",
     "fallback": "abort",
     "temperature": 0.1,
-    "max_tokens": 300
+    "max_tokens": 300,
+    "backend": "llama_cli",
+    "cli_path": "C:/Users/Debanshu/AppData/Local/Microsoft/WinGet/Packages/ggml.llamacpp_Microsoft.Winget.Source_8wekyb3d8bbwe/llama-cli.exe",
+    "timeout_sec": 60
   },
   "logging": {
     "db_path": "logs/mission_log.db",

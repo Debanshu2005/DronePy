@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import subprocess
 from unittest import mock
 import unittest
 
@@ -97,6 +98,32 @@ class PlannerTests(unittest.TestCase):
 
         self.assertEqual(result["task"], "ABORT")
         self.assertEqual(result["steps"][0]["action"], "rtl")
+
+    def test_llama_cli_backend_returns_valid_plan(self) -> None:
+        config = build_config()
+        config["planner"]["backend"] = "llama_cli"
+        config["planner"]["cli_path"] = "llama-cli"
+        cli_output = '\n{"task":"SURVEY","confidence":0.8,"steps":[{"action":"detect","device":"camera","params":{"mode":"crop"}}],"warning":null}\n'
+
+        with (
+            mock.patch("dronepy.planner.slm_planner.shutil.which", return_value="llama-cli"),
+            mock.patch(
+                "dronepy.planner.slm_planner.subprocess.run",
+                return_value=subprocess.CompletedProcess(
+                    args=["llama-cli"],
+                    returncode=0,
+                    stdout=cli_output,
+                    stderr="",
+                ),
+            ) as run_mock,
+        ):
+            planner = SLMPlanner(config)
+            result = planner.plan("monitor crops", build_profile(), [])
+
+        self.assertEqual(planner.backend, "llama_cli")
+        self.assertEqual(result["task"], "SURVEY")
+        self.assertEqual(result["steps"][0]["action"], "detect")
+        run_mock.assert_called()
 
 
 if __name__ == "__main__":

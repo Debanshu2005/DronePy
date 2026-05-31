@@ -13,6 +13,19 @@ __pycache__/
 .dronepy/
 logs/
 
+# Training and model artifacts
+training/out/
+models/
+*.gguf
+*.safetensors
+*.bin
+*.pt
+*.pth
+checkpoint-*/
+
+# Local copied inference binaries
+tools/llama.cpp/
+
 # Local virtual environments
 .venv/
 venv/

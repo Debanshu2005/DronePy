@@ -41,4 +41,8 @@ Max duration: {behavior['max_mission_duration_min']}min
 ### Recent Mission History:
 {past_context or 'No previous missions.'}
 
-### Response:"""
+### Response:
+Return valid JSON only.
+Use a short plan with at most 5 steps.
+Prefer high-level actions only.
+Do not explain the plan outside the JSON object."""

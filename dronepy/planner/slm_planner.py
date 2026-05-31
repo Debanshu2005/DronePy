@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import json
+import shutil
+import subprocess
+from pathlib import Path
 from typing import Any
 
 from ..capability_profile import CapabilityProfile
@@ -35,13 +38,76 @@ def build_prompt(
 class SLMPlanner:
     """Use a local GGUF model to create structured offline mission procedures."""
 
+    PLAN_JSON_SCHEMA = {
+        "type": "object",
+        "properties": {
+            "task": {"type": "string"},
+            "confidence": {"type": "number"},
+            "steps": {
+                "type": "array",
+                "maxItems": 5,
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "action": {
+                            "type": "string",
+                            "enum": [
+                                "activate",
+                                "fly_pattern",
+                                "detect",
+                                "transmit",
+                                "log",
+                                "if_detection",
+                                "rtl",
+                                "abort",
+                                "arm",
+                                "takeoff",
+                                "land",
+                                "hold_position",
+                            ],
+                        },
+                        "device": {"type": "string"},
+                        "params": {"type": "object"},
+                    },
+                    "required": ["action", "device", "params"],
+                    "additionalProperties": True,
+                },
+            },
+            "warning": {"type": ["string", "null"]},
+        },
+        "required": ["task", "confidence", "steps", "warning"],
+        "additionalProperties": True,
+    }
+
     def __init__(self, config: dict[str, Any]) -> None:
         self.config = config
         self.behavior = config["mission_behavior"]
         self.planner_config = config["planner"]
+        self.backend = "unavailable"
+        self.cli_command: str | None = None
         self.llm = self._load_model()
 
     def _load_model(self):
+        backend = str(self.planner_config.get("backend", "auto")).lower()
+
+        if backend in {"auto", "llama_cpp"}:
+            llama_cpp_model = self._load_llama_cpp_model()
+            if llama_cpp_model is not None:
+                self.backend = "llama_cpp"
+                return llama_cpp_model
+            if backend == "llama_cpp":
+                return None
+
+        if backend in {"auto", "llama_cli"}:
+            cli_command = self._resolve_cli_command()
+            if cli_command is not None:
+                self.backend = "llama_cli"
+                self.cli_command = cli_command
+                return object()
+
+        return None
+
+    def _load_llama_cpp_model(self):
         if Llama is None:
             return None
         try:
@@ -53,6 +119,26 @@ class SLMPlanner:
             )
         except Exception:
             return None
+
+    def _resolve_cli_command(self) -> str | None:
+        configured = self.planner_config.get("cli_path")
+        if isinstance(configured, str) and configured.strip():
+            resolved = shutil.which(configured) or configured
+            if Path(resolved).exists() or shutil.which(resolved):
+                return resolved
+
+        for candidate in ("llama-cli", "llama-cli.exe"):
+            resolved = shutil.which(candidate)
+            if resolved:
+                return resolved
+
+        local_app_data = Path.home() / "AppData" / "Local"
+        winget_root = local_app_data / "Microsoft" / "WinGet" / "Packages"
+        if winget_root.exists():
+            matches = sorted(winget_root.glob("ggml.llamacpp*/llama-cli.exe"))
+            if matches:
+                return str(matches[-1])
+        return None
 
     def plan(
         self,
@@ -83,6 +169,8 @@ class SLMPlanner:
         return fallback
 
     def _run_completion(self, prompt: str) -> str:
+        if self.backend == "llama_cli":
+            return self._run_cli_completion(prompt)
         try:
             response = self.llm.create_completion(
                 prompt=prompt,
@@ -96,10 +184,68 @@ class SLMPlanner:
             return ""
         return str(choices[0].get("text", "")).strip()
 
+    def _run_cli_completion(self, prompt: str) -> str:
+        if self.cli_command is None:
+            return ""
+        cli_args = self.planner_config.get("cli_args", [])
+        if not isinstance(cli_args, list):
+            cli_args = []
+
+        command = [
+            self.cli_command,
+            "-m",
+            self.planner_config["model_path"],
+            "-p",
+            prompt,
+            "-n",
+            str(self.planner_config["max_tokens"]),
+            "-c",
+            "512",
+            "--temp",
+            str(self.planner_config["temperature"]),
+            "--no-display-prompt",
+            "--no-conversation",
+            "--single-turn",
+            "--simple-io",
+            "--no-warmup",
+            "--json-schema",
+            json.dumps(self.PLAN_JSON_SCHEMA, separators=(",", ":")),
+        ]
+        command.extend(str(arg) for arg in cli_args)
+
+        timeout = self.planner_config.get("timeout_sec", 60)
+        try:
+            result = subprocess.run(
+                command,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=float(timeout),
+                check=False,
+            )
+        except Exception:
+            return ""
+
+        output = (result.stdout or "").strip()
+        if not output:
+            output = (result.stderr or "").strip()
+        return self._extract_json_payload(output)
+
+    @staticmethod
+    def _extract_json_payload(payload: str) -> str:
+        start = payload.find("{")
+        end = payload.rfind("}")
+        if start == -1 or end == -1 or end < start:
+            return payload.strip()
+        return payload[start : end + 1].strip()
+
     @staticmethod
     def _parse_json(payload: str) -> dict[str, Any] | None:
+        payload = payload.strip()
+        decoder = json.JSONDecoder()
         try:
-            parsed = json.loads(payload)
+            parsed, _ = decoder.raw_decode(payload)
         except Exception:
             return None
         if not isinstance(parsed, dict):

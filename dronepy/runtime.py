@@ -15,7 +15,7 @@ from .planner.interfaces import LearnedPlanner, NullPlanner
 from .planner.slm_planner import SLMPlanner
 from .profile_store import ProfileStore
 from .safety import SafetyGuard
-from .schemas import MissionRequest, PlannerFeatures, RuntimeSnapshot, TelemetrySnapshot
+from .schemas import FCCapabilities, MissionRequest, PlannerFeatures, RuntimeSnapshot, TelemetrySnapshot
 from .supervisor import FCSupervisor, FlightPhase
 
 
@@ -105,6 +105,21 @@ class DroneRuntime:
         profile = profile or self.capability_profile or self.boot()
         recent = self.mission_log.recent_missions(n=3)
         return self.slm_planner.plan(instruction, profile, recent)
+
+    def preview_instruction(self, instruction: str) -> dict[str, Any]:
+        """Run only the planner with a config-derived mock profile for local testing."""
+        fc_capabilities = FCCapabilities(
+            reachable=True,
+            controller_family=self.config["hardware"]["flight_controller"]["type"],
+            battery_voltage=12.0,
+            armed=False,
+        )
+        profile = CapabilityProfile.from_config(self.config, fc_capabilities)
+        procedure = self.plan_instruction(instruction, profile=profile)
+        return {
+            "plan": procedure,
+            "phase": self.supervisor.phase.value,
+        }
 
     def run_instruction(self, instruction: str, dry_run: bool = False) -> dict[str, Any]:
         """Run the full config-driven mission pipeline for a single instruction."""
