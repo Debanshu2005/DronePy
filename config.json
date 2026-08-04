@@ -60,9 +60,21 @@
     "fallback": "abort",
     "temperature": 0.1,
     "max_tokens": 300,
+    "context_tokens": 1024,
     "backend": "llama_cli",
     "cli_path": "C:/Users/Debanshu/AppData/Local/Microsoft/WinGet/Packages/ggml.llamacpp_Microsoft.Winget.Source_8wekyb3d8bbwe/llama-cli.exe",
-    "timeout_sec": 60
+    "timeout_sec": 60,
+    "encoder": {
+      "enabled": true,
+      "backend": "auto",
+      "model_path": "models/embeddinggemma.gguf",
+      "dimension": 128,
+      "top_k": 2,
+      "min_score": 0.15,
+      "template_paths": [
+        "training/examples/planner_examples.jsonl"
+      ]
+    }
   },
   "logging": {
     "db_path": "logs/mission_log.db",

@@ -35,6 +35,18 @@ safety overrides.
 - learned-planner interface
 - structured feature payload for local or external models
 
+`planner.encoder`
+
+- converts natural-language instructions into dense vectors
+- pluggable backends: `hashing` (offline deterministic), `llama_cpp` / `embedding_gemma` (GGUF model via llama-cpp-python)
+- `FallbackPromptEncoder` auto-degrades to hashing if the model fails
+
+`planner.retriever`
+
+- indexes training mission templates by their instruction embeddings
+- at inference time, finds the most similar templates (cosine similarity)
+- injects compact "Retrieved Mission Context" into the planner prompt
+
 `executor`
 
 - action execution registry
@@ -47,6 +59,41 @@ safety overrides.
 `runtime`
 
 - end-to-end orchestration pipeline
+
+## Encoder → Retriever Pipeline
+
+The planner now follows this inference path:
+
+```
+user prompt
+  → encoder (HashingPromptEncoder or LlamaCppPromptEncoder)
+  → prompt embedding/vector
+  → MissionTemplateRetriever (cosine similarity over training examples)
+  → planner prompt (with "Retrieved Mission Context" section)
+  → SLM decoder (llama_cpp or llama_cli)
+  → structured mission JSON
+  → SafetyGuard
+  → flight controller
+```
+
+### Configuration
+
+Inside `config.json` → `planner.encoder`:
+
+| Key              | Default   | Description                                         |
+|------------------|-----------|-----------------------------------------------------|
+| `enabled`        | `true`    | Set `false` to skip encoding entirely               |
+| `backend`        | `"auto"`  | `"hashing"`, `"llama_cpp"`, `"embedding_gemma"`, `"auto"` |
+| `model_path`     | `""`      | Path to a GGUF embedding model (e.g. EmbeddingGemma) |
+| `dimension`      | `128`     | Vector dimension for the hashing fallback            |
+| `top_k`          | `2`       | Number of similar templates to retrieve              |
+| `min_score`      | `0.15`    | Minimum cosine similarity to include a template      |
+| `template_paths` | `[]`      | JSONL files containing training mission examples     |
+
+When `backend` is `"auto"`, the encoder tries to load the GGUF model at
+`model_path`; if the file is missing or `llama-cpp-python` is not installed, it
+silently falls back to the deterministic hashing backend. This means the repo
+works offline with no model download required.
 
 ## Quick Start
 

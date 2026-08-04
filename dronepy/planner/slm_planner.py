@@ -9,7 +9,9 @@ from pathlib import Path
 from typing import Any
 
 from ..capability_profile import CapabilityProfile
+from .encoder import PromptEmbedding, create_prompt_encoder
 from .prompt_builder import build_planner_prompt
+from .retriever import MissionTemplateRetriever, RetrievedMissionTemplate
 
 try:
     from llama_cpp import Llama
@@ -22,6 +24,7 @@ def build_prompt(
     profile: CapabilityProfile,
     recent_missions: list[dict[str, Any]],
     behavior: dict[str, Any],
+    retrieved_templates: list[dict[str, Any]] | None = None,
 ) -> str:
     """Build the planner prompt from instruction, hardware, and mission history."""
     return build_planner_prompt(
@@ -32,6 +35,7 @@ def build_prompt(
         sensors=profile.all_sensors(),
         behavior=behavior,
         recent_missions=recent_missions,
+        retrieved_templates=retrieved_templates,
     )
 
 
@@ -152,6 +156,10 @@ class SLMPlanner:
         self.planner_config = config["planner"]
         self.backend = "unavailable"
         self.cli_command: str | None = None
+        self.encoder = create_prompt_encoder(config)
+        self.retriever = MissionTemplateRetriever.from_config(config, self.encoder)
+        self.last_embedding: PromptEmbedding | None = None
+        self.last_retrieved_templates: list[RetrievedMissionTemplate] = []
         self.llm = self._load_model()
 
     def _load_model(self):
@@ -180,7 +188,7 @@ class SLMPlanner:
         try:
             return Llama(
                 model_path=self.planner_config["model_path"],
-                n_ctx=512,
+                n_ctx=int(self.planner_config.get("context_tokens", 1024)),
                 n_threads=4,
                 verbose=False,
             )
@@ -214,7 +222,14 @@ class SLMPlanner:
         recent_missions: list[dict[str, Any]],
     ) -> dict[str, Any]:
         """Return a JSON-serializable mission procedure."""
-        prompt = build_prompt(instruction, profile, recent_missions, self.behavior)
+        retrieved = self._retrieve_mission_context(instruction)
+        prompt = build_prompt(
+            instruction,
+            profile,
+            recent_missions,
+            self.behavior,
+            retrieved_templates=[item.to_prompt_dict() for item in retrieved],
+        )
         fallback = self._fallback_plan("Planner failed to generate valid output")
         if self.llm is None:
             return fallback
@@ -267,7 +282,7 @@ class SLMPlanner:
             "-n",
             str(self.planner_config["max_tokens"]),
             "-c",
-            "512",
+            str(self.planner_config.get("context_tokens", 1024)),
             "--temp",
             str(self.planner_config["temperature"]),
             "--no-display-prompt",
@@ -298,6 +313,15 @@ class SLMPlanner:
         if not output:
             output = (result.stderr or "").strip()
         return self._extract_json_payload(output)
+
+    def _retrieve_mission_context(self, instruction: str) -> list[RetrievedMissionTemplate]:
+        try:
+            self.last_embedding = self.encoder.encode(instruction)
+            self.last_retrieved_templates = self.retriever.retrieve(self.last_embedding)
+        except Exception:
+            self.last_embedding = None
+            self.last_retrieved_templates = []
+        return self.last_retrieved_templates
 
     @staticmethod
     def _extract_json_payload(payload: str) -> str:

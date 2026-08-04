@@ -55,13 +55,25 @@
     "fallback": "abort",
     "temperature": 0.1,
     "max_tokens": 300,
+    "context_tokens": 1024,
     "backend": "llama_cli",
     "cli_path": "llama-cli",
     "timeout_sec": 90,
     "cli_args": [
       "-t",
       "4"
-    ]
+    ],
+    "encoder": {
+      "enabled": true,
+      "backend": "auto",
+      "model_path": "models/embeddinggemma.gguf",
+      "dimension": 128,
+      "top_k": 2,
+      "min_score": 0.15,
+      "template_paths": [
+        "training/examples/planner_examples.jsonl"
+      ]
+    }
   },
   "logging": {
     "db_path": "logs/mission_log.db",

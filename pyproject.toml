@@ -9,3 +9,10 @@ description = "Lightweight onboard drone orchestration scaffold for Raspberry Pi
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = []
+
+[tool.setuptools.packages.find]
+where = ["."]
+
+[tool.pyrefly]
+search_path = ["."]
+
