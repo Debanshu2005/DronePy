@@ -1,0 +1,92 @@
+{
+  "confidence_threshold": 0.55,
+  "recorded_images": [
+    {
+      "file": "airsim_empty_shadow.jpg",
+      "garbage_present": false,
+      "detections": 0,
+      "outcome": "correct",
+      "max_raw_confidence": 0.0608
+    },
+    {
+      "file": "airsim_target.jpg",
+      "garbage_present": true,
+      "detections": 0,
+      "outcome": "miss",
+      "max_raw_confidence": 0.4242
+    },
+    {
+      "file": "uavvaste_1.jpg",
+      "garbage_present": true,
+      "detections": 1,
+      "outcome": "correct",
+      "max_raw_confidence": 0.6111
+    },
+    {
+      "file": "uavvaste_2.jpg",
+      "garbage_present": true,
+      "detections": 7,
+      "outcome": "correct",
+      "max_raw_confidence": 0.7168
+    },
+    {
+      "file": "uavvaste_3.jpg",
+      "garbage_present": true,
+      "detections": 2,
+      "outcome": "correct",
+      "max_raw_confidence": 0.739
+    }
+  ],
+  "projected_two_view_case": {
+    "image": "uavvaste_2.jpg",
+    "pixel_shift": 12,
+    "tracks": 1,
+    "drone_counts": [
+      2
+    ],
+    "events": [
+      {
+        "drone": "drone-1",
+        "frame": 1,
+        "box_id": "0",
+        "track": "item-1",
+        "association": "new",
+        "distance_m": null
+      },
+      {
+        "drone": "drone-2",
+        "frame": 1,
+        "box_id": "0",
+        "track": "item-1",
+        "association": "matched",
+        "distance_m": 0.013680146263889968
+      }
+    ]
+  },
+  "known_identity_associations": [
+    {
+      "case": "same_item_20cm_drift",
+      "distance_m": 0.2,
+      "tracks": 1,
+      "outcome": "correct"
+    },
+    {
+      "case": "distinct_items_2m_apart",
+      "distance_m": 2.0,
+      "tracks": 2,
+      "outcome": "correct"
+    },
+    {
+      "case": "distinct_items_40cm_apart",
+      "distance_m": 0.4,
+      "tracks": 1,
+      "outcome": "false match"
+    },
+    {
+      "case": "same_item_1.3m_pose_error",
+      "distance_m": 1.3,
+      "tracks": 2,
+      "outcome": "missed match"
+    }
+  ]
+}
