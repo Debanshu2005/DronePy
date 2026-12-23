@@ -1,0 +1,84 @@
+{
+  "SettingsVersion": 1.2,
+  "SimMode": "Multirotor",
+  "LocalHostIp": "127.0.0.1",
+  "ApiServerPort": 41451,
+  "ClockSpeed": 1,
+  "OriginGeopoint": {
+    "Latitude": -35.363261,
+    "Longitude": 149.16523,
+    "Altitude": 584
+  },
+  "CameraDefaults": {
+    "CaptureSettings": [
+      {
+        "ImageType": 0,
+        "Width": 640,
+        "Height": 480,
+        "FOV_Degrees": 90
+      }
+    ]
+  },
+  "Vehicles": {
+    "Drone1": {
+      "VehicleType": "SimpleFlight",
+      "DefaultVehicleState": "Disarmed",
+      "AutoCreate": true,
+      "EnableCollisions": true,
+      "EnableCollisionPassthrogh": false,
+      "X": 0,
+      "Y": 0,
+      "Z": 0,
+      "Cameras": {
+        "bottom_center": {
+          "Pitch": -90
+        }
+      }
+    },
+    "Drone2": {
+      "VehicleType": "SimpleFlight",
+      "DefaultVehicleState": "Disarmed",
+      "AutoCreate": true,
+      "EnableCollisions": true,
+      "EnableCollisionPassthrogh": false,
+      "X": 0,
+      "Y": 65,
+      "Z": 0,
+      "Cameras": {
+        "bottom_center": {
+          "Pitch": -90
+        }
+      }
+    },
+    "Drone3": {
+      "VehicleType": "SimpleFlight",
+      "DefaultVehicleState": "Disarmed",
+      "AutoCreate": true,
+      "EnableCollisions": true,
+      "EnableCollisionPassthrogh": false,
+      "X": 65,
+      "Y": 0,
+      "Z": 0,
+      "Cameras": {
+        "bottom_center": {
+          "Pitch": -90
+        }
+      }
+    },
+    "Drone4": {
+      "VehicleType": "SimpleFlight",
+      "DefaultVehicleState": "Disarmed",
+      "AutoCreate": true,
+      "EnableCollisions": true,
+      "EnableCollisionPassthrogh": false,
+      "X": 65,
+      "Y": 65,
+      "Z": 0,
+      "Cameras": {
+        "bottom_center": {
+          "Pitch": -90
+        }
+      }
+    }
+  }
+}

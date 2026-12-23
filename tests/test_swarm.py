@@ -1,10 +1,25 @@
+import json
 import subprocess
 import sys
 import unittest
+from dataclasses import asdict
 
 from dronepy.flight.flight_manager import Area, Point
+from dronepy.fleet import Fleet
 from dronepy.swarm import (AssignmentError, Position, StripState, SurveyPlan, SwarmAuthority,
                            monitor_positions, routes_separated)
+
+
+_SIMULATED_WORKER = """
+import json
+import sys
+
+for line in sys.stdin:
+    lease = json.loads(line)
+    entry, exit = lease['route'][2:4]
+    point = {axis: (entry['point'][axis] + exit['point'][axis]) / 2 for axis in ('latitude', 'longitude')}
+    print(json.dumps({'lease': lease['number'], 'position': point, 'altitude_m': entry['altitude_m']}), flush=True)
+"""
 
 
 class SwarmTests(unittest.TestCase):
@@ -34,6 +49,29 @@ class SwarmTests(unittest.TestCase):
         node, session = self.authority.leader
         return self.authority.assign(node, session, self.authority.term, flight_seconds=10)
 
+    def start_simulated_worker(self, lease):
+        process = subprocess.Popen([sys.executable, "-u", "-c", _SIMULATED_WORKER],
+                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        self.addCleanup(process.stdout.close)
+        self.addCleanup(process.stdin.close)
+
+        def stop():
+            if process.poll() is None:
+                process.kill()
+                process.wait(5)
+
+        self.addCleanup(stop)
+        self.assertTrue(self.authority.can_fly(lease))
+        process.stdin.write(json.dumps(asdict(lease)) + "\n")
+        process.stdin.flush()
+        state = json.loads(process.stdout.readline())
+        self.assertEqual(state["lease"], lease.number)
+        self.assertGreater(state["altitude_m"], 0)
+        point = Point(**state["position"])
+        home = self.authority.peers[lease.worker].home
+        self.authority.heartbeat(lease.worker, self.sessions[lease.worker], Position(point, state["altitude_m"]), home, 85)
+        return process
+
     def test_solo_takes_all_strips_and_keeps_one_immutable_plan(self):
         self.setup_swarm(1)
         self.assertGreater(len(self.plan.strips), len(self.members))
@@ -47,13 +85,10 @@ class SwarmTests(unittest.TestCase):
 
     def test_two_worker_process_loss_requires_clearance_and_does_not_break_quorum(self):
         self.setup_swarm(2)
-        worker = subprocess.Popen([sys.executable, "-u", "-c", "import time; print('online'); time.sleep(60)"],
-                                  stdout=subprocess.PIPE, text=True)
+        leases = self.assign()
+        lost = next(lease for lease in leases if lease.worker == "d1")
+        worker = self.start_simulated_worker(lost)
         try:
-            self.assertEqual(worker.stdout.readline().strip(), "online")
-            leases = self.assign()
-            lost = next(lease for lease in leases if lease.worker == "d1")
-            self.assertTrue(self.authority.can_fly(lost))
             worker.kill()
             self.assertIsNotNone(worker.wait(5))
             self.now = 3
@@ -76,17 +111,15 @@ class SwarmTests(unittest.TestCase):
             if worker.poll() is None:
                 worker.kill()
                 worker.wait(5)
-            worker.stdout.close()
 
     def test_four_lead_loss_partition_rejoin_and_lost_strip_reassignment(self):
         self.setup_swarm(4)
-        worker = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+        original_term = self.authority.term
+        leases = self.assign()
+        self.assertGreaterEqual(len(leases), 2)
+        lost = next(lease for lease in leases if lease.worker == "d0")
+        worker = self.start_simulated_worker(lost)
         try:
-            original_term = self.authority.term
-            leases = self.assign()
-            self.assertGreaterEqual(len(leases), 2)
-            lost = next(lease for lease in leases if lease.worker == "d0")
-            self.assertTrue(self.authority.can_fly(lost))
             worker.kill()
             self.assertIsNotNone(worker.wait(5))
             self.now = 3
@@ -98,6 +131,7 @@ class SwarmTests(unittest.TestCase):
             self.assertIsNone(self.authority.leader)
             self.authority.set_partition((self.members,))
             self.assertEqual(self.authority.refresh()[0], "d1")
+            self.assertFalse(self.authority.can_fly(lost))
             self.now = 11
             for node in self.members[1:]:
                 self.beat(node)
@@ -127,7 +161,9 @@ class SwarmTests(unittest.TestCase):
         for index, first in enumerate(leases):
             for second in leases[index + 1:]:
                 self.assertTrue(routes_separated(first.route, second.route))
-        positions = {lease.worker: lease.route[2] for lease in leases}
+        for lease in leases:
+            self.start_simulated_worker(lease)
+        positions = {lease.worker: self.authority.peers[lease.worker].position for lease in leases}
         metrics = monitor_positions(positions)
         self.assertTrue(metrics)
         for left, right, horizontal, vertical, threat in metrics:
@@ -141,3 +177,20 @@ class SwarmTests(unittest.TestCase):
         observed = monitor_positions({"a": Position(Point(0, 0.0005), 8), "b": Position(Point(0, 0.0005), 9)})
         self.assertEqual(observed[0][-1], "EMERGENCY")
         print("SWARM limits: crossing at 0 m vertical rejected; crossing at 7 m accepted; vertical gap 1 m at same point triggered EMERGENCY")
+
+    def test_fleet_preview_confirms_each_worker_through_flight_gate(self):
+        from dronepy.flight.flight_manager import FlightSettings
+        from tests.test_flight_stage1 import MockAdapter
+
+        adapter = MockAdapter()
+        settings = FlightSettings.load("places.sitl.example.json")
+        fleet = Fleet({"d0": adapter}, settings, "practice field", clock=lambda: adapter.now, report=lambda _: None)
+        fleet.tick()
+        (lease, preview), = fleet.survey('{"calls":[{"name":"survey_area","arguments":{"area":"practice field"}}]}')
+        self.assertEqual(adapter.commands, [])
+        self.assertEqual(preview.calls[-1].name, "land")
+        fleet.confirm(lease.number)
+        self.assertEqual([step.action for step in adapter.commands], ["guided"])
+        fleet.emergency("land")
+        self.assertEqual(adapter.commands[-1].action, "land")
+        self.assertEqual(fleet.authority.records[lease.strip].state, StripState.RECOVERING)

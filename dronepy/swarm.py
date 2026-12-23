@@ -26,6 +26,7 @@ class StripState(StrEnum):
     READY = "READY"
     LEASED = "LEASED"
     ACTIVE = "ACTIVE"
+    RECOVERING = "RECOVERING"
     UNRESOLVED = "UNRESOLVED"
     DONE = "DONE"
 
@@ -129,6 +130,21 @@ def routes_separated(first, second):
     return True
 
 
+def recovery_envelopes_separated(first, second):
+    """Keep launch, strip and straight emergency return in disjoint envelopes."""
+    offset = droneswarm("core.formation_manager").global_offset_local_m
+    origin = first[0].point
+
+    def bounds(route):
+        north, east = zip(*(offset(origin.latitude, origin.longitude, item.point.latitude, item.point.longitude)
+                            for item in route))
+        return (min(north), max(north)), (min(east), max(east))
+
+    gaps = [max(0, low1 - high2, low2 - high1)
+            for (low1, high1), (low2, high2) in zip(bounds(first), bounds(second))]
+    return math.hypot(*gaps) >= HORIZONTAL_M + 2
+
+
 class SwarmAuthority:
     """One trusted local authority stores terms and leases outside the lead worker.
 
@@ -212,7 +228,7 @@ class SwarmAuthority:
 
     def refresh(self):
         for record in self.records.values():
-            if record.state in {StripState.LEASED, StripState.ACTIVE} and self.clock() >= record.lease.expires_at:
+            if record.state in {StripState.LEASED, StripState.ACTIVE, StripState.RECOVERING} and self.clock() >= record.lease.expires_at:
                 record.state = StripState.UNRESOLVED
         if self.leader and self._eligible(self.leader[0]) and self.peers[self.leader[0]].session == self.leader[1]:
             return self.leader
@@ -249,7 +265,7 @@ class SwarmAuthority:
                 route = self._route(peer, record.strip)
                 distance = sum(a.point.distance(b.point) for a, b in zip(route, route[1:]))
                 energy = (distance + record.strip.exit.distance(peer.home)) * percent_per_m
-                if peer.battery >= reserve + energy and all(routes_separated(route, lease.route) for lease in reserved):
+                if peer.battery >= reserve + energy and all(recovery_envelopes_separated(route, lease.route) for lease in reserved):
                     bid = self.protocol.TaskBidMessage(sender_id=worker, target_id=leader, timestamp=time.time(),
                                                        task_id=record.strip.name, bid_value=energy + (100 - peer.battery))
                     bids.append((bid.bid_value, worker, route))
@@ -270,10 +286,12 @@ class SwarmAuthority:
     def can_fly(self, lease, *, activate=True):
         self.refresh()
         record = self.records[lease.strip]
-        if (record.lease != lease or record.state not in {StripState.LEASED, StripState.ACTIVE}
-                or self.leader is None or self.clock() >= lease.return_by
+        if record.lease != lease or record.state not in {StripState.LEASED, StripState.ACTIVE}:
+            return False
+        if (self.leader is None or self.clock() >= lease.return_by
                 or lease.worker not in self._live_group(self.leader[0])
                 or self.peers[lease.worker].session != lease.session):
+            record.state = StripState.RECOVERING
             return False
         if activate:
             record.state = StripState.ACTIVE
@@ -298,6 +316,17 @@ class SwarmAuthority:
             raise AssignmentError("Operator clearance requires an expired matching lease and a disposition")
         self.operator_log.append((self.clock(), strip, number, disposition))
         record.state, record.lease = StripState.READY, None
+
+    def withdraw_unstarted(self, lease):
+        self.refresh()
+        record = self.records[lease.strip]
+        if record.lease == lease and record.state == StripState.LEASED:
+            record.state, record.lease = StripState.READY, None
+
+    def stop_active(self, lease):
+        record = self.records[lease.strip]
+        if record.lease == lease and record.state in {StripState.LEASED, StripState.ACTIVE}:
+            record.state = StripState.RECOVERING
 
 
 def monitor_positions(positions):
