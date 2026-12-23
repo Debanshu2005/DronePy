@@ -13,6 +13,8 @@ def output_schema(places, areas):
     variants = []
     for name, schema in FUNCTION_SCHEMAS.items():
         arguments = json.loads(json.dumps(schema))
+        if name == "takeoff":
+            arguments["properties"] = {}
         if name in {"goto_place", "survey_area"}:
             key, values = ("place", places) if name == "goto_place" else ("area", areas)
             if not values:
@@ -28,9 +30,9 @@ def build_function_prompt(instruction, places, areas):
     names = json.dumps({"places": sorted(places), "areas": sorted(areas)}, separators=(",", ":"))
     return (
         "Translate the pilot request into JSON {\"calls\":[{\"name\":\"...\",\"arguments\":{}}]}.\n"
-        "Functions: takeoff (optional altitude_m), goto_place (place), survey_area (area), hold, rtl, land.\n"
+        "Functions: takeoff (empty arguments), goto_place (place), survey_area (area), hold, rtl, land.\n"
         "Named destinations must be in the lists below. Survey means a flight pattern. "
-        "Convert feet to meters at 0.3048 m/ft, rounded to four decimals. Preserve the order of instructions.\n"
+        "Never provide altitude or units. The application reads those itself. Preserve the order of instructions.\n"
         "Return {\"calls\":[]} for negations, questions, conditions, unknown places, ambiguous or unsupported requests. "
         "Reject the whole request if any part is unsupported. Use only the requested actions.\n"
         f"Saved lists: {names}\nPilot request: {json.dumps(instruction, ensure_ascii=False)}\nJSON:"
@@ -81,32 +83,33 @@ def screen_instruction(instruction):
         raise FlightRejected("Conditional or scheduled flight instructions are rejected")
 
 
-def grounded_calls(instruction, places, areas):
+def grounded_calls(instruction, places, areas, *, aliases=None, paraphrases=False):
     """Accept the subset that can be independently tied to complete user phrases."""
     source = instruction.strip().casefold().replace("’", "'")
     if not source or len(source) > 1000 or "?" in source:
         return ()
-    segments = re.split(r"\s*[,;]\s*then\s+|\s+(?:and then|then)\s+", source.rstrip(".!"))
+    segments = re.split(r"\s*[,;]\s*then\s+|\s+(?:and then|then)\s+|\s*;\s*", source.rstrip(".!"))
     if not 1 <= len(segments) <= 8:
         return ()
     result = []
+    aliases = aliases or {}
     for segment in segments:
         text = re.sub(r"^(?:please |i want you to |i need you to )", "", segment.strip())
         if re.fullmatch(_TAKEOFF + r"(?: now)?", text):
             result.append(FunctionCall("takeoff"))
-        elif match := re.fullmatch(_TAKEOFF + r"\s*(?:to(?: exactly| an altitude of)? |at |:\s*)" + _ALTITUDE
+        elif match := re.fullmatch(_TAKEOFF + r"(?: now)?\s*(?:to(?: exactly| an altitude of)? |at |:\s*|and (?:climb to|reach) )" + _ALTITUDE
                                     + r"(?: above (?:home|the launch point))?", text):
             value = float(match[1]) * (0.3048 if match[2] in {"ft", "feet", "foot"} else 1)
             if not 2 <= value <= 120:
                 raise FlightRejected("Requested takeoff altitude is outside supported limits")
             result.append(FunctionCall("takeoff", round(value, 4)))
         elif match := re.fullmatch(_GOTO + r" (.+)", text):
-            name = _saved_name(match[1], places)
+            name = _saved_name(match[1], places, aliases.get("places", {}))
             if name is None:
                 return ()
             result.append(FunctionCall("goto_place", name))
         elif match := re.fullmatch(_SURVEY + r" (.+)", text):
-            name = _saved_name(match[1], areas)
+            name = _saved_name(match[1], areas, aliases.get("areas", {}))
             if name is None:
                 return ()
             result.append(FunctionCall("survey_area", name))
@@ -116,6 +119,16 @@ def grounded_calls(instruction, places, areas):
             result.append(FunctionCall("rtl"))
         elif re.fullmatch(r"land(?: now| here| the drone| at your current position)?|touch down(?: here)?|begin the landing", text):
             result.append(FunctionCall("land"))
+        elif paraphrases and (match := re.fullmatch(r"make (.+) (?:your|the) next destination|reposition (?:by|at) (.+)", text)):
+            name = _saved_name(match[1] or match[2], places, aliases.get("places", {}))
+            if name is None:
+                return ()
+            result.append(FunctionCall("goto_place", name))
+        elif paraphrases and (match := re.fullmatch(r"begin the (.+) survey|perform an aerial survey of (.+)", text)):
+            name = _saved_name(match[1] or match[2], areas, aliases.get("areas", {}))
+            if name is None:
+                return ()
+            result.append(FunctionCall("survey_area", name))
         else:
             return ()
     if any(call.name == "takeoff" for call in result[1:]) or any(call.name in {"hold", "rtl", "land"} for call in result[:-1]):
@@ -123,9 +136,10 @@ def grounded_calls(instruction, places, areas):
     return tuple(result)
 
 
-def _saved_name(text, names):
-    matches = [name for name in names if text in (name.casefold(), f"the {name.casefold()}")]
-    return matches[0] if len(matches) == 1 else None
+def _saved_name(text, names, aliases):
+    labels = [(name, name) for name in names] + list(aliases.items())
+    matches = {name for label, name in labels if name in names and text in (label.casefold(), f"the {label.casefold()}")}
+    return next(iter(matches)) if len(matches) == 1 else None
 
 
 class LlamaServerCompletion:
@@ -147,14 +161,18 @@ class LlamaServerCompletion:
 
 
 class FunctionPlanner:
-    def __init__(self, completion, places, areas, max_altitude_m=120):
+    def __init__(self, completion, places, areas, max_altitude_m=120, aliases=None):
         self.completion = completion
         self.places, self.areas = tuple(places), tuple(areas)
         self.schema = output_schema(self.places, self.areas)
         self.max_altitude_m = max_altitude_m
+        self.aliases = aliases or {}
 
     def propose(self, instruction):
-        return self.completion(build_function_prompt(instruction, self.places, self.areas), self.schema)
+        prompt = build_function_prompt(instruction, self.places, self.areas)
+        if self.aliases:
+            prompt = f"Saved aliases (alias to canonical name): {json.dumps(self.aliases)}\n" + prompt
+        return self.completion(prompt, self.schema)
 
     def validate(self, calls):
         if not calls:
@@ -170,10 +188,22 @@ class FunctionPlanner:
 
     def select(self, instruction, propose=None):
         screen_instruction(instruction)
-        calls = grounded_calls(instruction, self.places, self.areas)
+        calls = grounded_calls(instruction, self.places, self.areas, aliases=self.aliases)
         if calls:
             return self.validate(calls), "grounded"
-        return self.validate(decode_response((propose or self.propose)(instruction))), "model"
+        requested = grounded_calls(instruction, self.places, self.areas, aliases=self.aliases, paraphrases=True)
+        if not requested:
+            raise FlightRejected("Some wording is unsupported or an altitude is ambiguous. Restate the complete request.")
+        requested = self.validate(requested)
+        if self.completion is None and propose is None:
+            return requested, "grounded"
+        proposal = decode_response((propose or self.propose)(instruction))
+        if any(call.name == "takeoff" and call.argument is not None for call in proposal):
+            raise FlightRejected("The model cannot supply altitude")
+        comparable = tuple(FunctionCall(call.name) if call.name == "takeoff" else call for call in requested)
+        if proposal != comparable:
+            raise FlightRejected("Model proposal does not cover the complete instruction")
+        return requested, "model"
 
     def __call__(self, instruction):
         calls, _ = self.select(instruction)

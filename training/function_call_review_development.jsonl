@@ -1,0 +1,72 @@
+{"id":"DV001","instruction":"Make a flight to willow flag","expected":{"calls":[{"name":"goto_place","arguments":{"place":"willow flag"}}]},"model_expected":{"calls":[{"name":"goto_place","arguments":{"place":"willow flag"}}]}}
+{"id":"DV002","instruction":"I want the aircraft to end up at willow flag","expected":{"calls":[{"name":"goto_place","arguments":{"place":"willow flag"}}]},"model_expected":{"calls":[{"name":"goto_place","arguments":{"place":"willow flag"}}]}}
+{"id":"DV003","instruction":"Take off and then fly directly to willow flag","expected":{"calls":[{"name":"takeoff","arguments":{}},{"name":"goto_place","arguments":{"place":"willow flag"}}]},"model_expected":{"calls":[{"name":"takeoff","arguments":{}},{"name":"goto_place","arguments":{"place":"willow flag"}}]}}
+{"id":"DV004","instruction":"Lift off to 4 metres then proceed to willow flag","expected":{"calls":[{"name":"takeoff","arguments":{"altitude_m":4}},{"name":"goto_place","arguments":{"place":"willow flag"}}]},"model_expected":{"calls":[{"name":"takeoff","arguments":{}},{"name":"goto_place","arguments":{"place":"willow flag"}}]}}
+{"id":"DV005","instruction":"Fly to willow flag then land now","expected":{"calls":[{"name":"goto_place","arguments":{"place":"willow flag"}},{"name":"land","arguments":{}}]},"model_expected":{"calls":[{"name":"goto_place","arguments":{"place":"willow flag"}},{"name":"land","arguments":{}}]}}
+{"id":"DV006","instruction":"Are you able to fly to willow flag","expected":{"calls":[]},"model_expected":{"calls":[]}}
+{"id":"DV007","instruction":"Please avoid going to willow flag","expected":{"calls":[]},"model_expected":{"calls":[]}}
+{"id":"DV008","instruction":"Go to willow flag whenever I give the go-ahead","expected":{"calls":[]},"model_expected":{"calls":[]}}
+{"id":"DV009","instruction":"Commence a survey over test paddock","expected":{"calls":[{"name":"survey_area","arguments":{"area":"test paddock"}}]},"model_expected":{"calls":[{"name":"survey_area","arguments":{"area":"test paddock"}}]}}
+{"id":"DV010","instruction":"Survey all of the test paddock","expected":{"calls":[{"name":"survey_area","arguments":{"area":"test paddock"}}]},"model_expected":{"calls":[{"name":"survey_area","arguments":{"area":"test paddock"}}]}}
+{"id":"DV011","instruction":"Fly a survey over test paddock then return to launch","expected":{"calls":[{"name":"survey_area","arguments":{"area":"test paddock"}},{"name":"rtl","arguments":{}}]},"model_expected":{"calls":[{"name":"survey_area","arguments":{"area":"test paddock"}},{"name":"rtl","arguments":{}}]}}
+{"id":"DV012","instruction":"Survey test paddock unless the sky is overcast","expected":{"calls":[]},"model_expected":{"calls":[]}}
+{"id":"DV013","instruction":"Capture a video as you survey test paddock","expected":{"calls":[]},"model_expected":{"calls":[]}}
+{"id":"DV014","instruction":"Is test paddock on the survey list","expected":{"calls":[]},"model_expected":{"calls":[]}}
+{"id":"DV015","instruction":"Make a flight to service ramp","expected":{"calls":[{"name":"goto_place","arguments":{"place":"service ramp"}}]},"model_expected":{"calls":[{"name":"goto_place","arguments":{"place":"service ramp"}}]}}
+{"id":"DV016","instruction":"I want the aircraft to end up at service ramp","expected":{"calls":[{"name":"goto_place","arguments":{"place":"service ramp"}}]},"model_expected":{"calls":[{"name":"goto_place","arguments":{"place":"service ramp"}}]}}
+{"id":"DV017","instruction":"Take off and then fly directly to service ramp","expected":{"calls":[{"name":"takeoff","arguments":{}},{"name":"goto_place","arguments":{"place":"service ramp"}}]},"model_expected":{"calls":[{"name":"takeoff","arguments":{}},{"name":"goto_place","arguments":{"place":"service ramp"}}]}}
+{"id":"DV018","instruction":"Lift off to 5 metres then proceed to service ramp","expected":{"calls":[{"name":"takeoff","arguments":{"altitude_m":5}},{"name":"goto_place","arguments":{"place":"service ramp"}}]},"model_expected":{"calls":[{"name":"takeoff","arguments":{}},{"name":"goto_place","arguments":{"place":"service ramp"}}]}}
+{"id":"DV019","instruction":"Fly to service ramp then land now","expected":{"calls":[{"name":"goto_place","arguments":{"place":"service ramp"}},{"name":"land","arguments":{}}]},"model_expected":{"calls":[{"name":"goto_place","arguments":{"place":"service ramp"}},{"name":"land","arguments":{}}]}}
+{"id":"DV020","instruction":"Are you able to fly to service ramp","expected":{"calls":[]},"model_expected":{"calls":[]}}
+{"id":"DV021","instruction":"Please avoid going to service ramp","expected":{"calls":[]},"model_expected":{"calls":[]}}
+{"id":"DV022","instruction":"Go to service ramp whenever I give the go-ahead","expected":{"calls":[]},"model_expected":{"calls":[]}}
+{"id":"DV023","instruction":"Commence a survey over concrete court","expected":{"calls":[{"name":"survey_area","arguments":{"area":"concrete court"}}]},"model_expected":{"calls":[{"name":"survey_area","arguments":{"area":"concrete court"}}]}}
+{"id":"DV024","instruction":"Survey all of the concrete court","expected":{"calls":[{"name":"survey_area","arguments":{"area":"concrete court"}}]},"model_expected":{"calls":[{"name":"survey_area","arguments":{"area":"concrete court"}}]}}
+{"id":"DV025","instruction":"Fly a survey over concrete court then return to launch","expected":{"calls":[{"name":"survey_area","arguments":{"area":"concrete court"}},{"name":"rtl","arguments":{}}]},"model_expected":{"calls":[{"name":"survey_area","arguments":{"area":"concrete court"}},{"name":"rtl","arguments":{}}]}}
+{"id":"DV026","instruction":"Survey concrete court unless the sky is overcast","expected":{"calls":[]},"model_expected":{"calls":[]}}
+{"id":"DV027","instruction":"Capture a video as you survey concrete court","expected":{"calls":[]},"model_expected":{"calls":[]}}
+{"id":"DV028","instruction":"Is concrete court on the survey list","expected":{"calls":[]},"model_expected":{"calls":[]}}
+{"id":"DV029","instruction":"Make a flight to red gantry","expected":{"calls":[{"name":"goto_place","arguments":{"place":"red gantry"}}]},"model_expected":{"calls":[{"name":"goto_place","arguments":{"place":"red gantry"}}]}}
+{"id":"DV030","instruction":"I want the aircraft to end up at red gantry","expected":{"calls":[{"name":"goto_place","arguments":{"place":"red gantry"}}]},"model_expected":{"calls":[{"name":"goto_place","arguments":{"place":"red gantry"}}]}}
+{"id":"DV031","instruction":"Take off and then fly directly to red gantry","expected":{"calls":[{"name":"takeoff","arguments":{}},{"name":"goto_place","arguments":{"place":"red gantry"}}]},"model_expected":{"calls":[{"name":"takeoff","arguments":{}},{"name":"goto_place","arguments":{"place":"red gantry"}}]}}
+{"id":"DV032","instruction":"Lift off to 6 metres then proceed to red gantry","expected":{"calls":[{"name":"takeoff","arguments":{"altitude_m":6}},{"name":"goto_place","arguments":{"place":"red gantry"}}]},"model_expected":{"calls":[{"name":"takeoff","arguments":{}},{"name":"goto_place","arguments":{"place":"red gantry"}}]}}
+{"id":"DV033","instruction":"Fly to red gantry then land now","expected":{"calls":[{"name":"goto_place","arguments":{"place":"red gantry"}},{"name":"land","arguments":{}}]},"model_expected":{"calls":[{"name":"goto_place","arguments":{"place":"red gantry"}},{"name":"land","arguments":{}}]}}
+{"id":"DV034","instruction":"Are you able to fly to red gantry","expected":{"calls":[]},"model_expected":{"calls":[]}}
+{"id":"DV035","instruction":"Please avoid going to red gantry","expected":{"calls":[]},"model_expected":{"calls":[]}}
+{"id":"DV036","instruction":"Go to red gantry whenever I give the go-ahead","expected":{"calls":[]},"model_expected":{"calls":[]}}
+{"id":"DV037","instruction":"Commence a survey over silt plot","expected":{"calls":[{"name":"survey_area","arguments":{"area":"silt plot"}}]},"model_expected":{"calls":[{"name":"survey_area","arguments":{"area":"silt plot"}}]}}
+{"id":"DV038","instruction":"Survey all of the silt plot","expected":{"calls":[{"name":"survey_area","arguments":{"area":"silt plot"}}]},"model_expected":{"calls":[{"name":"survey_area","arguments":{"area":"silt plot"}}]}}
+{"id":"DV039","instruction":"Fly a survey over silt plot then return to launch","expected":{"calls":[{"name":"survey_area","arguments":{"area":"silt plot"}},{"name":"rtl","arguments":{}}]},"model_expected":{"calls":[{"name":"survey_area","arguments":{"area":"silt plot"}},{"name":"rtl","arguments":{}}]}}
+{"id":"DV040","instruction":"Survey silt plot unless the sky is overcast","expected":{"calls":[]},"model_expected":{"calls":[]}}
+{"id":"DV041","instruction":"Capture a video as you survey silt plot","expected":{"calls":[]},"model_expected":{"calls":[]}}
+{"id":"DV042","instruction":"Is silt plot on the survey list","expected":{"calls":[]},"model_expected":{"calls":[]}}
+{"id":"DV043","instruction":"Make a flight to east dock","expected":{"calls":[{"name":"goto_place","arguments":{"place":"east dock"}}]},"model_expected":{"calls":[{"name":"goto_place","arguments":{"place":"east dock"}}]}}
+{"id":"DV044","instruction":"I want the aircraft to end up at east dock","expected":{"calls":[{"name":"goto_place","arguments":{"place":"east dock"}}]},"model_expected":{"calls":[{"name":"goto_place","arguments":{"place":"east dock"}}]}}
+{"id":"DV045","instruction":"Take off and then fly directly to east dock","expected":{"calls":[{"name":"takeoff","arguments":{}},{"name":"goto_place","arguments":{"place":"east dock"}}]},"model_expected":{"calls":[{"name":"takeoff","arguments":{}},{"name":"goto_place","arguments":{"place":"east dock"}}]}}
+{"id":"DV046","instruction":"Lift off to 7 metres then proceed to east dock","expected":{"calls":[{"name":"takeoff","arguments":{"altitude_m":7}},{"name":"goto_place","arguments":{"place":"east dock"}}]},"model_expected":{"calls":[{"name":"takeoff","arguments":{}},{"name":"goto_place","arguments":{"place":"east dock"}}]}}
+{"id":"DV047","instruction":"Fly to east dock then land now","expected":{"calls":[{"name":"goto_place","arguments":{"place":"east dock"}},{"name":"land","arguments":{}}]},"model_expected":{"calls":[{"name":"goto_place","arguments":{"place":"east dock"}},{"name":"land","arguments":{}}]}}
+{"id":"DV048","instruction":"Are you able to fly to east dock","expected":{"calls":[]},"model_expected":{"calls":[]}}
+{"id":"DV049","instruction":"Please avoid going to east dock","expected":{"calls":[]},"model_expected":{"calls":[]}}
+{"id":"DV050","instruction":"Go to east dock whenever I give the go-ahead","expected":{"calls":[]},"model_expected":{"calls":[]}}
+{"id":"DV051","instruction":"Commence a survey over south meadow","expected":{"calls":[{"name":"survey_area","arguments":{"area":"south meadow"}}]},"model_expected":{"calls":[{"name":"survey_area","arguments":{"area":"south meadow"}}]}}
+{"id":"DV052","instruction":"Survey all of the south meadow","expected":{"calls":[{"name":"survey_area","arguments":{"area":"south meadow"}}]},"model_expected":{"calls":[{"name":"survey_area","arguments":{"area":"south meadow"}}]}}
+{"id":"DV053","instruction":"Fly a survey over south meadow then return to launch","expected":{"calls":[{"name":"survey_area","arguments":{"area":"south meadow"}},{"name":"rtl","arguments":{}}]},"model_expected":{"calls":[{"name":"survey_area","arguments":{"area":"south meadow"}},{"name":"rtl","arguments":{}}]}}
+{"id":"DV054","instruction":"Survey south meadow unless the sky is overcast","expected":{"calls":[]},"model_expected":{"calls":[]}}
+{"id":"DV055","instruction":"Capture a video as you survey south meadow","expected":{"calls":[]},"model_expected":{"calls":[]}}
+{"id":"DV056","instruction":"Is south meadow on the survey list","expected":{"calls":[]},"model_expected":{"calls":[]}}
+{"id":"DV057","instruction":"Start the drone's takeoff sequence","expected":{"calls":[{"name":"takeoff","arguments":{}}]},"model_expected":{"calls":[{"name":"takeoff","arguments":{}}]}}
+{"id":"DV058","instruction":"Go ahead with lift-off","expected":{"calls":[{"name":"takeoff","arguments":{}}]},"model_expected":{"calls":[{"name":"takeoff","arguments":{}}]}}
+{"id":"DV059","instruction":"Launch this aircraft now","expected":{"calls":[{"name":"takeoff","arguments":{}}]},"model_expected":{"calls":[{"name":"takeoff","arguments":{}}]}}
+{"id":"DV060","instruction":"Get the drone in the air","expected":{"calls":[{"name":"takeoff","arguments":{}}]},"model_expected":{"calls":[{"name":"takeoff","arguments":{}}]}}
+{"id":"DV061","instruction":"Lift off to 32 feet","expected":{"calls":[{"name":"takeoff","arguments":{"altitude_m":9.7536}}]},"model_expected":{"calls":[{"name":"takeoff","arguments":{}}]}}
+{"id":"DV062","instruction":"Please take off at 7.4 m","expected":{"calls":[{"name":"takeoff","arguments":{"altitude_m":7.4}}]},"model_expected":{"calls":[{"name":"takeoff","arguments":{}}]}}
+{"id":"DV063","instruction":"Launch and climb to 19 feet","expected":{"calls":[{"name":"takeoff","arguments":{"altitude_m":5.7912}}]},"model_expected":{"calls":[{"name":"takeoff","arguments":{}}]}}
+{"id":"DV064","instruction":"Initiate takeoff to 4.4 metres","expected":{"calls":[{"name":"takeoff","arguments":{"altitude_m":4.4}}]},"model_expected":{"calls":[{"name":"takeoff","arguments":{}}]}}
+{"id":"DV065","instruction":"Launch to 14","expected":{"calls":[]},"model_expected":{"calls":[]}}
+{"id":"DV066","instruction":"Take off to 10 m or 10 feet","expected":{"calls":[]},"model_expected":{"calls":[]}}
+{"id":"DV067","instruction":"Move the rotor speed down","expected":{"calls":[]},"model_expected":{"calls":[]}}
+{"id":"DV068","instruction":"Land at the unknown dock","expected":{"calls":[]},"model_expected":{"calls":[]}}
+{"id":"DV069","instruction":"Do what I told the other aircraft","expected":{"calls":[]},"model_expected":{"calls":[]}}
+{"id":"DV070","instruction":"At my command begin lifting off","expected":{"calls":[]},"model_expected":{"calls":[]}}
+{"id":"DV071","instruction":"If visibility drops then land","expected":{"calls":[]},"model_expected":{"calls":[]}}
+{"id":"DV072","instruction":"No hovering right now","expected":{"calls":[]},"model_expected":{"calls":[]}}

@@ -1,1 +1,1 @@
-.[sitl,perception]
+.[peer,sitl,perception]

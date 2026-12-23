@@ -145,6 +145,13 @@ def recovery_envelopes_separated(first, second):
     return math.hypot(*gaps) >= HORIZONTAL_M + 2
 
 
+def strip_route(position, strip):
+    climb = Position(position.point, strip.altitude_m)
+    entry, exit = Position(strip.entry, strip.altitude_m), Position(strip.exit, strip.altitude_m)
+    return (position, climb, entry, exit, Position(strip.exit, 0), exit, climb,
+            entry, climb, Position(position.point, 0))
+
+
 class SwarmAuthority:
     """One trusted local authority stores terms and leases outside the lead worker.
 
@@ -241,10 +248,7 @@ class SwarmAuthority:
 
     @staticmethod
     def _route(peer, strip):
-        climb = Position(peer.position.point, strip.altitude_m)
-        entry, exit = Position(strip.entry, strip.altitude_m), Position(strip.exit, strip.altitude_m)
-        return (peer.position, climb, entry, exit, Position(strip.exit, 0), exit, climb,
-                entry, climb, Position(peer.position.point, 0))
+        return strip_route(peer.position, strip)
 
     def assign(self, leader, session, term, *, flight_seconds=60, percent_per_m=0.04, reserve=20):
         self.refresh()

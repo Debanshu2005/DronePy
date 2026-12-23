@@ -66,6 +66,7 @@ class FlightSettings:
     takeoff_landing_percent: float
     places: dict[str, Point]
     areas: dict[str, Area]
+    aliases: dict[str, dict[str, str]] = field(default_factory=dict)
 
     @classmethod
     def load(cls, path):
@@ -73,6 +74,15 @@ class FlightSettings:
             config = json.loads(Path(path).read_text(encoding="utf-8"), object_pairs_hook=unique_object)
             fence = config["geofence"]
             battery = config["battery"]
+            aliases = config.get("aliases", {})
+            if type(aliases) is not dict or aliases.keys() - {"places", "areas"}:
+                raise FlightRejected("Aliases must be grouped by places and areas")
+            for group, names in aliases.items():
+                if type(names) is not dict:
+                    raise FlightRejected("Expected alias-to-name mappings")
+                for alias, name in names.items():
+                    if not alias.strip() or alias != alias.strip() or not isinstance(name, str) or name not in config[group]:
+                        raise FlightRejected(f"Invalid saved {group} alias: {alias}")
             max_altitude = _number(fence["max_altitude_m"], 4, 120)
             return cls(
                 _number(fence["radius_m"], 10, 1000),
@@ -89,6 +99,7 @@ class FlightSettings:
                     )
                     for name, area in config["areas"].items()
                 },
+                aliases,
             )
         except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
             raise FlightRejected(f"Invalid saved-places file: {exc}") from exc
@@ -330,6 +341,10 @@ class FlightManager:
             self.watching = False
             self.adapter.heartbeat_enabled = True
             self.report("Vehicle disarmed")
+            return
+        if self.active and self.active.action in {"land", "rtl"} and t.fresh(now, "heartbeat") and not t.armed:
+            self._advance()
+            self.watching = False
             return
         if not t.fresh(now, "heartbeat", "gps", "position", "ekf", "battery", "home", "fence"):
             if self.adapter.heartbeat_enabled:

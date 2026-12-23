@@ -101,13 +101,15 @@ Install the simulator and recorded-image dependencies from the checkout.
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install ".[sitl,perception]"
+.\.venv\Scripts\python.exe -m pip install ".[peer,sitl,perception]"
 .\.venv\Scripts\python.exe -m pip check
 ```
 
 The base package includes the protocol dependency. Optional extras in `pyproject.toml` declare simulation, perception, the legacy `llama-cpp-python` binding, and LoRA training dependencies. The function-call planner connects to a separately installed `llama-server`. Quantized LoRA also uses the `quantized-training` extra and a compatible CUDA installation. ArduCopter SITL, AirSim, and the llama.cpp server and quantizer are external executables. Use the checkout for simulator profiles, test recordings, and training scripts.
 
 The `airsim` extra targets the legacy 1.8.1 Python client. Its source package imports dependencies during setup. In a dedicated environment, install `setuptools`, `wheel`, `numpy`, `opencv-contrib-python`, and `msgpack-rpc-python` first. On Python 3.12 or later, also install `backports.ssl-match-hostname` before running `pip install --no-build-isolation ".[airsim,perception]"`. Live AirSim behavior requires a separate simulator test. [AirSim client setup](https://microsoft.github.io/AirSim/apis/)
+
+For one independent process per drone, use `python -m dronepy.peer_fleet` with the `peer` extra and a signed mission epoch. [Peer fleet setup and recovery](PEER_FLEET.md)
 
 ```bash
 python -m dronepy "track a target and stream video"

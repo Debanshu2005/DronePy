@@ -2,9 +2,22 @@
 
 Validation used Python mocks, local swarm worker processes with simulated positions and an injected communication partition, recorded images, local GGUF inference, and ArduCopter SITL. AirSim and real hardware were not run.
 
-**The current swarm is centralized.** The fleet console hosts one `SwarmAuthority` in a single process and uses one backend per vehicle. The isolated worker processes in the test harness report simulated positions to that authority. The partition test changes the authority's view of connectivity. The tests do not exercise peer-to-peer leader election, replicated assignments, or survival of the authority process. Those distributed behaviors are pending design review.
+**The legacy `dronepy.fleet` swarm console is centralized.** It hosts one `SwarmAuthority` in a single process and uses one backend per vehicle. Its original partition harness changes that authority's view of connectivity. The newer `dronepy.peer_fleet` CLI runs independent authenticated peers with durable logs and no `SwarmAuthority`. [Peer fleet setup and recovery](PEER_FLEET.md)
 
-The earlier guarded model results below describe the previous strict-grounding policy. The new grounded-first gate reports incorrect plans that reach the operator confirmation preview in a separate evaluation.
+The earlier guarded and relaxed grounded-first results below are historical. The current gate checks complete request coverage and extracts takeoff altitude from the operator's words.
+
+## Current gate and peer verification
+
+| Check | Evidence |
+| --- | --- |
+| Complete coverage and altitude ownership | The previous 248-case holdout yielded `exact_matches=201`, `correct_rejections=101/101`, and `wrong_plans_reaching_confirmation=0`. None were dispatched by the evaluator. [Current report](training/function_calls_strict_evaluation.json) |
+| 1, 2, and 4 independent peer processes | `python -B -m unittest tests.test_peer -v` used real loopback UDP. The four-process test blocked a 2–2 partition, killed the lead, committed on the replacement, and caught up the restarted peer. |
+| Operator window, authentication, and recovery | Tests reject tampered, replayed, mistargeted, or old-epoch messages. Recovery verifies expiry, physical clearance, retained geometry, and peer exclusion. A different term cannot keep a worker's old permit alive. |
+| Single peer with ArduCopter SITL | `python -B -m tests.peer_sitl --binary C:/path/to/ArduCopter.exe` printed `PEER SITL PASS: operator-approved plan, 2 strips committed complete`. The larger peer tests exercised UDP processes with simulator-independent consensus. Multi-vehicle SITL and AirSim flight were not run. |
+| Stage 1 ArduCopter SITL rerun | `python -u -B -m tests.sitl_flight --binary C:/path/to/ArduCopter.exe --port 29213` exited 0 in all six scenarios. Output included `PASS direct STOP and LAND with stale companion telemetry`, `PASS low simulated battery voltage triggered native RTL`, native LAND on telemetry loss, companion crash and geofence breach, and `PASS python -m dronepy SITL CLI preview, confirm, takeoff, land and exit`. |
+| Unit suite | `python -u -B -m unittest discover -s tests` printed `Ran 111 tests` and `OK`. |
+| Clean runtime installation | `python -m pip install ".[peer,sitl,perception]"` built and installed the wheel in a fresh Python 3.13 virtual environment. `python -m pip check` printed `No broken requirements found.` Imports of both DronePy packages, peer fleet, cryptography, pymavlink, and onnxruntime succeeded from the installed wheel. |
+| New training material | 300 evaluation and 72 development cases are drafts for operator review. They have not been scored. No new training examples were generated and no training was run. [Review guide](training/FUNCTION_CALL_REVIEW.md) |
 
 ## Grounded-first gate and installation
 
@@ -42,7 +55,7 @@ Static launch script validation used a fresh PowerShell process per command, wit
 | Whole-command `stop`, `land`, and `rtl` bypass model and confirmation | PASS | `PASS direct STOP and LAND with stale companion telemetry`. SITL refused RTL without home and offered LAND, then entered RTL with valid home and GPS. Unit tests assert the model is never called for those exact commands. |
 | Existing tests and Stage 1 SITL regressions | PASS | Unit suite printed `Ran 101 tests` and `OK`. The six SITL scenarios passed, including native RTL on low battery and native LAND on telemetry loss, crash, and fence breach. The trained-model CLI additionally printed `PASS python -m dronepy SITL CLI preview, confirm, takeoff, land and exit with Q4_K_M function-call inference`. |
 | Centralized 1-, 2-, and 4-drone teamwork with worker loss, lead loss, partition and rejoin | PASS | One worker completed every strip. Two- and four-member tests killed worker processes after those processes reported simulated airborne positions. The four-member test exercised lead replacement and rejoin within the centralized authority. |
-| Distributed peer-to-peer operation and partition fencing | NOT TESTED | The fleet currently uses one central authority. |
+| Distributed peer-to-peer operation and partition fencing at the time of these historical runs | NOT TESTED | Those runs used the centralized console. See the current peer verification above. |
 | Returning old lead fenced | PASS | `SWARM 4: killed airborne lead, elected replacement, lost quorum in partition, fenced old term on rejoin, reassigned with clearance`. |
 | Lost strip requires both expiry and operator confirmation | PASS | The two-member test rejected an early confirmation. The four-member test checked that allocation excluded the expired strip until the operator channel cleared its matching lease. |
 | Lone survivor cannot receive new work | PASS | `SWARM 2: killed airborne worker; expired lease required operator clearance; survivor remained isolated`. Operational clearance never changes strict majority. |

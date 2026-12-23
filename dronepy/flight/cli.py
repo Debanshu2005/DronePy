@@ -28,16 +28,13 @@ def run_simulator(adapter, settings, first_instruction=None, slm_port=None):
     results = Queue()
     generation = 0
     model_busy = False
-    planner = None
-    if slm_port is not None:
-        from ..planner.function_calls import FunctionPlanner, LlamaServerCompletion
+    from ..planner.function_calls import FunctionPlanner, LlamaServerCompletion, calls_json
 
-        planner = FunctionPlanner(LlamaServerCompletion(slm_port), settings.places, settings.areas, settings.max_altitude_m)
+    planner = FunctionPlanner(LlamaServerCompletion(slm_port) if slm_port is not None else None,
+                              settings.places, settings.areas, settings.max_altitude_m, settings.aliases)
 
     def infer(instruction, request_id):
         try:
-            from ..planner.function_calls import calls_json
-
             calls, source = planner.select(instruction)
             results.put((request_id, json.dumps(calls_json(calls)), source, None))
         except (OSError, ValueError, KeyError) as exc:

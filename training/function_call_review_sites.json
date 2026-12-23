@@ -1,0 +1,61 @@
+{
+  "evaluation": {
+    "places": [
+      "orchid pad",
+      "pump shelter",
+      "rail beacon",
+      "stone arch",
+      "blue shed",
+      "west culvert"
+    ],
+    "areas": [
+      "cedar square",
+      "river terrace",
+      "orchard lane",
+      "retention basin",
+      "lower quarry",
+      "meadow grid"
+    ],
+    "aliases": {
+      "places": {
+        "orchid": "orchid pad",
+        "pump house": "pump shelter",
+        "rail light": "rail beacon",
+        "arch": "stone arch",
+        "blue hut": "blue shed",
+        "culvert": "west culvert"
+      },
+      "areas": {
+        "cedar": "cedar square",
+        "terrace": "river terrace",
+        "orchard rows": "orchard lane",
+        "basin": "retention basin",
+        "quarry": "lower quarry",
+        "meadow": "meadow grid"
+      }
+    }
+  },
+  "development": {
+    "places": [
+      "willow flag",
+      "service ramp",
+      "red gantry",
+      "east dock"
+    ],
+    "areas": [
+      "test paddock",
+      "concrete court",
+      "silt plot",
+      "south meadow"
+    ],
+    "aliases": {
+      "places": {},
+      "areas": {}
+    }
+  },
+  "fixture": {
+    "default_altitude_m": 5,
+    "max_altitude_m": 15,
+    "position": "Use disarmed for takeoff sequences and airborne for navigation and terminal calls."
+  }
+}

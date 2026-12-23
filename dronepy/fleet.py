@@ -257,11 +257,10 @@ def main():
             from .sim_perception import FleetPerception
 
             perception = FleetPerception(args.airsim_port, {name: worker.session for name, worker in fleet.workers.items()})
-        planner = None
-        if args.slm_port is not None:
-            from .planner.function_calls import FunctionPlanner, LlamaServerCompletion
+        from .planner.function_calls import FunctionPlanner, LlamaServerCompletion
 
-            planner = FunctionPlanner(LlamaServerCompletion(args.slm_port), settings.places, settings.areas, settings.max_altitude_m)
+        planner = FunctionPlanner(LlamaServerCompletion(args.slm_port) if args.slm_port is not None else None,
+                                  settings.places, settings.areas, settings.max_altitude_m, settings.aliases)
         console(fleet, perception, planner)
     except (OSError, ValueError, ImportError) as exc:
         parser.exit(1, f"Fleet: {exc}\n")
