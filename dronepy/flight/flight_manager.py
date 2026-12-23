@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .command_handler import FlightRejected, FunctionCall, unique_object
+from .backend import FlightBackend
 
 
 def _number(value, low, high):
@@ -128,7 +129,7 @@ class FlightPlan:
 
 
 class FlightManager:
-    def __init__(self, adapter, settings, clock=time.monotonic, report=print):
+    def __init__(self, adapter: FlightBackend, settings, clock=time.monotonic, report=print):
         self.adapter = adapter
         self.settings = settings
         self.clock = clock

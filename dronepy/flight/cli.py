@@ -12,7 +12,17 @@ from .flight_manager import FlightPlan, FlightManager, FlightSettings
 
 def run_sitl(port, places, first_instruction=None):
     settings = FlightSettings.load(places)
-    adapter = ArduCopterSITL(port)
+    run_simulator(ArduCopterSITL(port), settings, first_instruction)
+
+
+def run_airsim(port, vehicle, places, first_instruction=None):
+    from .airsim_backend import AirSimSITL
+
+    settings = FlightSettings.load(places)
+    run_simulator(AirSimSITL(port, vehicle), settings, first_instruction)
+
+
+def run_simulator(adapter, settings, first_instruction=None):
     manager = FlightManager(adapter, settings)
     handler = CommandHandler(manager)
     commands = Queue()

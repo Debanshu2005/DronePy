@@ -14,6 +14,8 @@ def main() -> None:
     parser.add_argument("--config", default="config.json", help="Path to the DronePy config file")
     parser.add_argument("--dry-run", action="store_true", help="Plan and safety-check without execution")
     parser.add_argument("--sitl-port", type=int, help="Enable Stage 1 flight via a local ArduCopter SITL TCP port")
+    parser.add_argument("--airsim-port", type=int, help="Enable flight via a local AirSim TCP port")
+    parser.add_argument("--vehicle", help="Named AirSim SimpleFlight vehicle")
     parser.add_argument("--places", help="Saved-places JSON file for the Stage 1 SITL runtime")
     parser.add_argument(
         "--planner-only",
@@ -22,21 +24,28 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    if args.sitl_port is not None:
+    if args.sitl_port is not None or args.airsim_port is not None:
         if not args.places or args.dry_run or args.planner_only:
-            parser.error("--sitl-port requires --places and cannot be combined with --dry-run or --planner-only")
-        from .flight.cli import run_sitl
+            parser.error("A simulator requires --places and excludes --dry-run and --planner-only")
+        if args.airsim_port is not None and (args.sitl_port is not None or not args.vehicle):
+            parser.error("--airsim-port requires --vehicle and excludes --sitl-port")
+        if args.airsim_port is None and args.vehicle:
+            parser.error("--vehicle requires --airsim-port")
+        from .flight.cli import run_airsim, run_sitl
         from .flight.command_handler import FlightRejected
 
         try:
-            run_sitl(args.sitl_port, args.places, args.request)
+            if args.airsim_port is not None:
+                run_airsim(args.airsim_port, args.vehicle, args.places, args.request)
+            else:
+                run_sitl(args.sitl_port, args.places, args.request)
         except (FlightRejected, OSError, ImportError) as exc:
             parser.exit(1, f"SITL: {exc}\n")
         except KeyboardInterrupt:
             return
         return
-    if args.places:
-        parser.error("--places requires --sitl-port")
+    if args.places or args.vehicle:
+        parser.error("--places and --vehicle require a simulator")
 
     runtime = DroneRuntime(planner=NullPlanner(), config_path=args.config)
     if args.request:
