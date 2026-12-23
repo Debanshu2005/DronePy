@@ -2,6 +2,8 @@
 
 The source is `Debanshu2005/DroneSwarm`, branch `garbage-detection`, commit `eeb1e420bde125b0206ed9962e5be1e8eabce523`. Stage 1 adapts selected logic from the files below. No source file was copied wholesale. Imports in the port use `dronepy`.
 
+The upstream tree is now checked in verbatim under `third_party/DroneSwarm` via Git subtree. DronePy wrappers load that tree on demand and retain upstream's internal module names. The vendored tree is read-only for this project.
+
 | Source at that commit | DronePy destination | Adapted behavior |
 | --- | --- | --- |
 | `DroneOS/core/command_handler.py` | `dronepy/flight/command_handler.py`, `dronepy/flight/flight_manager.py` | Registered command dispatch, operator interruption, and the safety gate. Missing and stale telemetry fail the planned-flight gate. |
