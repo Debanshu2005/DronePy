@@ -1,0 +1,344 @@
+"""Live ArduCopter regression scenarios. Run manually with --binary."""
+
+import argparse
+import select
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+from queue import Empty, Queue
+from threading import Thread
+
+from pymavlink import mavutil
+
+from dronepy.flight.arducopter import ArduCopterSITL
+from dronepy.flight.command_handler import CommandHandler, FlightRejected
+from dronepy.flight.flight_manager import FlightManager, FlightSettings
+
+
+ROOT = Path(__file__).resolve().parents[1]
+PLACES = ROOT / "places.sitl.example.json"
+PARAMETERS = Path(__file__).with_name("arducopter_stage1.parm")
+
+
+def until(predicate, tick, description, timeout=30):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        tick()
+        if predicate():
+            return
+        time.sleep(0.05)
+    raise AssertionError(f"Timed out: {description}")
+
+
+def ready(adapter):
+    try:
+        until(lambda: adapter.telemetry.home_confirmed and adapter.telemetry.position_ok
+              and adapter.telemetry.gps_fix >= 3 and adapter.telemetry.battery_percent is not None
+              and adapter.telemetry.fresh(time.monotonic(), "heartbeat", "gps", "position", "ekf", "battery", "home", "fence"),
+              adapter.poll, "flight telemetry", 45)
+    except AssertionError:
+        print(f"TELEMETRY {adapter.telemetry}; PARAMETERS {adapter.parameters}", flush=True)
+        raise
+
+
+def takeoff(handler, adapter, altitude=5):
+    ready(adapter)
+    handler.submit(f"takeoff to {altitude} m")
+    handler.confirm()
+    def arrived():
+        if handler.manager.recovery or not handler.manager.watching:
+            raise AssertionError(f"Flight was interrupted during takeoff: {adapter.last_error}")
+        return adapter.telemetry.armed and adapter.telemetry.altitude_m >= altitude - 0.7 and handler.manager.active is None
+    until(arrived, handler.manager.tick, f"takeoff to {altitude} metres")
+
+
+def ground(adapter):
+    return adapter.telemetry.fresh(time.monotonic(), "heartbeat") and not adapter.telemetry.armed
+
+
+def flight(adapter, handler):
+    t = adapter.telemetry
+    handler.submit("takeoff")
+    handler.decline()
+    until(lambda: True, handler.manager.tick, "decline")
+    assert not t.armed
+    print("PASS declined takeoff remains disarmed", flush=True)
+    takeoff(handler, adapter)
+    print(f"PASS confirmed takeoff at {t.altitude_m:.1f} m", flush=True)
+    cfg = handler.manager.settings
+    handler.submit("go to east marker")
+    handler.confirm()
+    until(lambda: handler.manager.active is None, handler.manager.tick, "arrival at saved place")
+    assert t.position.distance(cfg.places["east marker"]) <= 1.5
+    print(f"PASS saved-place arrival within {t.position.distance(cfg.places['east marker']):.1f} m", flush=True)
+    pattern = handler.submit("survey practice field")
+    handler.confirm()
+    until(lambda: handler.manager.active is None, handler.manager.tick, "survey flight pattern", 90)
+    assert t.position.distance(pattern.steps[-1].point) <= 1.5
+    print(f"PASS survey flight pattern with {len(pattern.steps)} waypoints", flush=True)
+    # Expire the app's cache after direct-command polling. The SITL still receives commands and ACKs.
+    original_poll = adapter.poll
+    original_receipts = t.received.copy()
+    def stale_poll():
+        original_poll()
+        for key in t.received:
+            t.received[key] -= 10
+    adapter.poll = stale_poll
+    assert handler.submit("stop") == "Flight controller accepted hold"
+    assert handler.submit("land") == "Flight controller accepted land"
+    adapter.poll = original_poll
+    t.received.update(original_receipts)
+    until(lambda: ground(adapter), handler.manager.tick, "disarm after LAND", 50)
+    print("PASS direct STOP and LAND with stale companion telemetry", flush=True)
+    takeoff(handler, adapter)
+    original_poll = adapter.poll
+    original_home_valid = t.home_confirmed
+    def no_home_poll():
+        original_poll()
+        t.home_confirmed = False
+    adapter.poll = no_home_poll
+    try:
+        handler.submit("rtl")
+    except FlightRejected as exc:
+        assert "home" in str(exc) and "Use land" in str(exc)
+        print(f"PASS unsafe direct RTL rejected: {exc}", flush=True)
+    else:
+        raise AssertionError("Unsafe RTL was accepted")
+    adapter.poll = original_poll
+    t.home_confirmed = original_home_valid
+    assert handler.submit("rtl") == "Flight controller accepted rtl"
+    until(lambda: t.mode == "RTL", handler.manager.tick, "RTL mode")
+    print("PASS direct RTL entered RTL with fresh GPS and home", flush=True)
+    until(lambda: ground(adapter), handler.manager.tick, "disarm after RTL", 65)
+
+
+def set_sim_parameter(adapter, name, value):
+    # Test-only fault injection on the verified, private simulator connection.
+    adapter._params.pop(name, None)
+    adapter._connection.mav.param_set_send(*adapter._target, name.encode("ascii"), value,
+                                           adapter.protocol.MAV_PARAM_TYPE_REAL32)
+    until(lambda: adapter._params.get(name) == value, adapter.poll, f"set {name}", 5)
+
+
+def telemetry_loss(adapter, handler):
+    takeoff(handler, adapter)
+    receive = adapter._receive
+    adapter._receive = lambda message, now: None if message.get_type() == "GLOBAL_POSITION_INT" else receive(message, now)
+    until(lambda: not adapter.heartbeat_enabled, handler.manager.tick, "heartbeat withdrawal after telemetry loss", 10)
+    until(lambda: adapter.telemetry.mode == "LAND", handler.manager.tick, "native LAND on GCS loss", 12)
+    print("PASS telemetry loss withdrew heartbeat and ArduCopter entered LAND", flush=True)
+    until(lambda: ground(adapter), handler.manager.tick, "disarm after telemetry-loss LAND", 45)
+
+
+def native_fence(adapter, handler):
+    takeoff(handler, adapter, altitude=13)
+    set_sim_parameter(adapter, "FENCE_ALT_MAX", 10)
+    until(lambda: adapter.telemetry.fence_breached, adapter.poll, "native fence breach", 15)
+    until(lambda: adapter.telemetry.mode == "LAND", handler.manager.tick, "native fence LAND", 12)
+    print("PASS geofence breach triggered native LAND", flush=True)
+    until(lambda: ground(adapter), handler.manager.tick, "disarm after fence LAND", 45)
+
+
+def low_battery(adapter, handler):
+    takeoff(handler, adapter)
+    # Change simulated voltage independently of the companion battery model.
+    set_sim_parameter(adapter, "SIM_BATT_VOLTAGE", 10.75)
+    until(lambda: adapter.telemetry.mode == "RTL", adapter.poll, "native low battery RTL", 20)
+    print("PASS low simulated battery voltage triggered native RTL", flush=True)
+    until(lambda: ground(adapter), adapter.poll, "disarm after battery RTL", 65)
+
+
+def crash_child(port, marker):
+    adapter = ArduCopterSITL(port)
+    ready(adapter)
+    handler = CommandHandler(FlightManager(adapter, FlightSettings.load(PLACES)))
+    takeoff(handler, adapter)
+    marker.touch()
+    while True:
+        handler.manager.tick()
+        time.sleep(0.05)
+
+
+def companion_crash(port, directory):
+    marker = directory / "airborne"
+    # Keep the Windows simulator's SERIAL0 socket open when the companion dies.
+    # This relay forwards bytes while the companion is alive and sends no MAVLink
+    # packets of its own. It decodes the still-live FC stream after the crash.
+    with socket.create_connection(("127.0.0.1", port), timeout=5) as simulator, socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        listener.listen(1)
+        listener.settimeout(5)
+        relay_port = listener.getsockname()[1]
+        args = [sys.executable, "-u", "-B", "-m", "tests.sitl_flight", "--child", str(relay_port), str(marker)]
+        with subprocess.Popen(args, cwd=ROOT) as child:
+            try:
+                client, _ = listener.accept()
+                with client:
+                    _observe_crash(child, marker, simulator, client)
+            finally:
+                if child.poll() is None:
+                    child.kill()
+
+
+def _observe_crash(child, marker, simulator, client):
+    decoder = mavutil.mavlink.MAVLink(None)
+    decoder.robust_parsing = True
+    current = None
+    connected = True
+
+    def observe():
+        nonlocal current, connected
+        peers = [simulator, client] if connected else [simulator]
+        readable, _, _ = select.select(peers, [], [], 0.05)
+        if client in readable:
+            data = client.recv(8192)
+            if data:
+                simulator.sendall(data)
+            else:
+                connected = False
+        if simulator in readable:
+            data = simulator.recv(8192)
+            if not data:
+                raise AssertionError("SITL closed the relay connection")
+            if connected:
+                try:
+                    client.sendall(data)
+                except OSError:
+                    connected = False
+            for msg in decoder.parse_buffer(data) or ():
+                if msg.get_type() == "HEARTBEAT":
+                    current = msg
+
+    until(lambda: marker.exists() or child.poll() is not None, observe, "companion child airborne", 65)
+    assert marker.exists() and child.poll() is None
+    assert current and current.base_mode & mavutil.mavlink.MAV_MODE_FLAG_SAFETY_ARMED
+    child.kill()
+    child.wait(5)
+    connected = False
+    until(lambda: current and mavutil.mode_string_v10(current) == "LAND",
+          observe, "native LAND after companion crash", 15)
+    print(f"PASS companion process killed (exit {child.returncode}); passive observer saw native LAND", flush=True)
+    until(lambda: current and not current.base_mode & mavutil.mavlink.MAV_MODE_FLAG_SAFETY_ARMED,
+          observe, "crash LAND disarm", 45)
+
+
+def cli_flight(port):
+    args = [sys.executable, "-u", "-B", "-m", "dronepy", "--sitl-port", str(port), "--places", str(PLACES)]
+    with subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                          text=True, cwd=ROOT) as cli:
+        output = Queue()
+
+        def read_output():
+            for line in cli.stdout:
+                output.put(line)
+            output.put(None)
+
+        def send(command):
+            cli.stdin.write(command + "\n")
+            cli.stdin.flush()
+
+        def wait_for(*expected, timeout=60):
+            deadline = time.monotonic() + timeout
+            while time.monotonic() < deadline:
+                try:
+                    line = output.get(timeout=0.25)
+                except Empty:
+                    continue
+                if line is None:
+                    raise AssertionError(f"CLI exited while waiting for {expected}")
+                print(line, end="", flush=True)
+                for word in expected:
+                    if word in line:
+                        return word
+            raise AssertionError(f"CLI did not print {expected}")
+
+        reader = Thread(target=read_output, daemon=True)
+        reader.start()
+        try:
+            wait_for("SITL ready")
+            for _ in range(30):
+                send("takeoff")
+                if wait_for("Type confirm", "Rejected:", timeout=5) == "Type confirm":
+                    break
+                time.sleep(2)
+            else:
+                raise AssertionError("The CLI never received complete flight telemetry")
+            send("confirm")
+            wait_for("Flight plan complete")
+            send("land")
+            wait_for("Flight controller accepted land")
+            wait_for("Vehicle disarmed")
+            send("quit")
+            status = cli.wait(5)
+            reader.join(2)
+            if status:
+                while not output.empty():
+                    print(output.get() or "", end="", flush=True)
+                raise AssertionError(f"CLI exited with status {status}")
+            print("PASS python -m dronepy SITL CLI preview, confirm, takeoff, land and exit", flush=True)
+        finally:
+            if cli.poll() is None:
+                cli.kill()
+
+
+def run(binary, name, port):
+    with tempfile.TemporaryDirectory(prefix="dronepy-sitl-") as temporary:
+        directory = Path(temporary)
+        log = directory / "arducopter.log"
+        args = [str(binary), "--base-port", str(port), "--irlock-port", str(port + 5),
+                "--model", "quad", "--home", "-35.363261,149.165230,584,0",
+                "--defaults", str(PARAMETERS), "--serial0", f"tcp:{port}",
+                "--serial1", f"tcp:{port + 1}"]
+        with log.open("w", encoding="utf-8") as output, subprocess.Popen(args, cwd=directory, stdout=output,
+                                                                         stderr=subprocess.STDOUT) as simulator:
+            adapter = None
+            try:
+                time.sleep(2)
+                if simulator.poll() is not None:
+                    raise AssertionError(f"ArduCopter exited with code {simulator.returncode}")
+                if name == "crash":
+                    companion_crash(port, directory)
+                elif name == "cli":
+                    cli_flight(port)
+                else:
+                    adapter = ArduCopterSITL(port)
+                    print(f"SITL {name}: connected on TCP {port}", flush=True)
+                    ready(adapter)
+                    handler = CommandHandler(FlightManager(adapter, FlightSettings.load(PLACES)))
+                    adapter.require_failsafes(handler.manager.settings)
+                    {"flight": flight, "telemetry": telemetry_loss, "fence": native_fence, "battery": low_battery}[name](adapter, handler)
+            except BaseException:
+                if adapter is not None:
+                    print(f"TELEMETRY {adapter.telemetry}; PARAMETERS {adapter.parameters}", flush=True)
+                print(log.read_text(encoding="utf-8", errors="replace")[-6000:], flush=True)
+                raise
+            finally:
+                if adapter is not None:
+                    adapter.close()
+                if simulator.poll() is None:
+                    simulator.terminate()
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--binary", type=Path)
+    parser.add_argument("--child", nargs=2)
+    parser.add_argument("--port", type=int, default=25763)
+    available = ("flight", "telemetry", "crash", "fence", "battery", "cli")
+    parser.add_argument("--scenario", choices=available, action="append")
+    args = parser.parse_args()
+    if args.child:
+        crash_child(int(args.child[0]), Path(args.child[1]))
+        return
+    if args.binary is None:
+        parser.error("--binary is required")
+    scenarios = args.scenario or available
+    for index, scenario in enumerate(scenarios):
+        run(args.binary.resolve(), scenario, args.port + index * 10)
+
+
+if __name__ == "__main__":
+    main()

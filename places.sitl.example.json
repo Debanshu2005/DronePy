@@ -1,0 +1,15 @@
+{
+  "geofence": {"radius_m": 45, "max_altitude_m": 15},
+  "battery": {"reserve_percent": 20, "percent_per_m": 0.04, "takeoff_landing_percent": 5},
+  "default_altitude_m": 5,
+  "places": {
+    "east marker": [-35.363261, 149.165385]
+  },
+  "areas": {
+    "practice field": {
+      "southwest": [-35.363235, 149.165205],
+      "northeast": [-35.363173, 149.165325],
+      "strip_spacing_m": 4
+    }
+  }
+}
