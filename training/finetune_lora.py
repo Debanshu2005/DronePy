@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import argparse
+import json
 from pathlib import Path
 from typing import Any
 
-from planner_dataset import format_supervised_text, load_jsonl
+from planner_dataset import build_prompt, format_supervised_text, load_jsonl
 
 
 def parse_args() -> argparse.Namespace:
@@ -70,7 +71,16 @@ def main() -> None:
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    dataset = Dataset.from_list([{"text": format_supervised_text(example)} for example in examples])
+    function_calls = "places" in examples[0]
+    if any(("places" in example) != function_calls for example in examples):
+        raise SystemExit("Use a single planner response format in each training run")
+    if function_calls:
+        dataset = Dataset.from_list([
+            {"prompt": build_prompt(example), "completion": "\n" + json.dumps(example["response"], separators=(",", ":"))}
+            for example in examples
+        ])
+    else:
+        dataset = Dataset.from_list([{"text": format_supervised_text(example)} for example in examples])
 
     tokenizer = AutoTokenizer.from_pretrained(args.base_model, use_fast=True)
     if tokenizer.pad_token is None:
@@ -114,6 +124,7 @@ def main() -> None:
         fp16=bool(args.fp16 and torch.cuda.is_available()),
         max_length=args.max_seq_length,
         dataset_text_field="text",
+        completion_only_loss=True if function_calls else None,
         report_to=[],
     )
 
