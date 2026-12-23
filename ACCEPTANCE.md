@@ -1,0 +1,43 @@
+# DronePy acceptance evidence
+
+Validation used Python mocks, local swarm worker processes with simulated positions and an injected communication partition, recorded images, local GGUF inference, and ArduCopter SITL. AirSim and real hardware were not run. The simulator fleet controller uses one local authority and one backend per vehicle.
+
+## Commands
+
+```powershell
+git rev-parse 'HEAD:third_party/DroneSwarm' 'eeb1e42^{tree}'
+python -B -m unittest discover -s tests
+python -u -B -m tests.sitl_flight --binary C:/path/to/ArduCopter.exe
+python -u -B -m tests.sitl_flight --binary C:/path/to/ArduCopter.exe --scenario cli --slm-port 28880
+python -B -m unittest tests.test_swarm -v
+python -B -m training.function_calls generate --output training/examples/function_calls_train.jsonl
+python -u -B -m training.function_calls evaluate --model training/out/function_calls-q4_k_m.gguf --output training/out/function_calls_trained_evaluation.json --jobs 4
+python -u -B -m training.evaluate_detections --output training/detection_replay_report.json
+```
+
+For the model-to-SITL smoke test, a local llama.cpp server served the trained GGUF at `127.0.0.1:28880`. The six Stage 1 scenarios were executed individually on dedicated ports. A concurrent low-battery rerun entered LAND during voltage injection. The test now separates the low threshold from the critical threshold so it can verify native low-voltage RTL in isolation. The corrected test passed. This change affects the test injection only.
+
+Static launch script validation used a fresh PowerShell process per command, with `-NoProfile -ExecutionPolicy RemoteSigned -File` and `-Drones 1`, `-Drones 2`, or `-Drones 4`. Both scripts ran with `-ValidateOnly`.
+
+## Results
+
+| Criterion | Result | Evidence |
+| --- | --- | --- |
+| Pinned and unmodified source | PASS | `rev-parse` returned `9994bc74a891dc7a2e33715f4542003172a2aca8` for both trees. The subtree metadata records `eeb1e420bde125b0206ed9962e5be1e8eabce523`. |
+| Invalid, unclear or unsupported call causes no actuator command | PASS | Unit tests exercise malformed JSON, unknown functions, invalid parameters, negations, conditions, and wrong proposals. The trained guarded evaluation accepted zero wrong-motion outputs. |
+| Fresh telemetry, route checks and confirmation required | PASS | SITL printed `Rejected: Missing or stale flight telemetry`, `PASS declined takeoff remains disarmed`, and then `PASS confirmed takeoff at 4.4 m`. |
+| Whole-command `stop`, `land`, and `rtl` bypass model and confirmation | PASS | `PASS direct STOP and LAND with stale companion telemetry`. SITL refused RTL without home and offered LAND, then entered RTL with valid home and GPS. Unit tests assert the model is never called for those exact commands. |
+| Existing tests and Stage 1 SITL regressions | PASS | Unit suite printed `Ran 101 tests` and `OK`. The six SITL scenarios passed, including native RTL on low battery and native LAND on telemetry loss, crash, and fence breach. The trained-model CLI additionally printed `PASS python -m dronepy SITL CLI preview, confirm, takeoff, land and exit with Q4_K_M function-call inference`. |
+| 1-, 2-, and 4-drone teamwork with worker loss, lead loss, partition and rejoin | PASS | One worker completed every strip. Two- and four-member tests killed worker processes after those processes reported simulated airborne positions. The four-member test elected a replacement, injected a partition, restored connectivity, and processed a new session on rejoin. |
+| Returning old lead fenced | PASS | `SWARM 4: killed airborne lead, elected replacement, lost quorum in partition, fenced old term on rejoin, reassigned with clearance`. |
+| Lost strip requires both expiry and operator confirmation | PASS | The two-member test rejected an early confirmation. The four-member test checked that allocation excluded the expired strip until the operator channel cleared its matching lease. |
+| Lone survivor cannot receive new work | PASS | `SWARM 2: killed airborne worker; expired lease required operator clearance; survivor remained isolated`. Operational clearance never changes strict majority. |
+| Horizontal and vertical separation checked against simulated positions | PASS | Limits are 15 m horizontal or 5 m vertical, with 17 m horizontal reserved for recovery envelopes. Simulated four-worker positions had a 44.48 m minimum horizontal gap. A crossing at 7 m vertical passed. A 1 m gap at the same horizontal position triggered `EMERGENCY`. |
+| Freeze at least 200 labeled commands and generate disjoint training data | PASS | `FROZEN 248 cases, ac10e460836936822663a59dd078f0383776d65391c05268f506ff00f5183af1` and `TRAIN 385 examples, normalized overlap=0`. |
+| Exact-match, rejection, and every failure reported | PASS | Trained raw exact match 121/248 and rejection 36/101. Guarded exact match 157/248 and rejection 101/101. Both reports contain all their failure rows. [Baseline](training/function_calls_evaluation.json) · [Trained](training/function_calls_trained_evaluation.json) |
+| Zero raw wrong-motion outputs | FAIL | Existing GGUF produced 25. The trained GGUF produced 113. The [trained report](training/function_calls_trained_evaluation.json) records all 113. |
+| Zero wrong-motion outputs accepted by the flight gate | PASS | Both model evaluations recorded `guarded.wrong_motion=0`. |
+| Recorded detection and cross-drone deduplication | PASS | ONNX replay detected garbage in three positive frames. The calibrated two-view test produced `tracks: 1` and `drone_counts: [2]`. [Detection report](training/detection_replay_report.json) |
+| False matches and misses reported | PASS | The recorded `airsim_target.jpg` was missed. The controlled association test found a false match for items 0.4 m apart and a missed match at 1.3 m pose error. |
+| AirSim launch scripts and settings for 1, 2, and 4 drones | PASS | `AirSim profile 1/2/4 validated` and `DronePy fleet 1/2/4 validated` in the respective static runs. [Launch checklist](sim/airsim/README.md) |
+| Live AirSim flight, camera, watchdog, and fleet behavior | NOT TESTED | AirSim was not launched. |

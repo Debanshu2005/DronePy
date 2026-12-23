@@ -144,8 +144,10 @@ def native_fence(adapter, handler):
 
 def low_battery(adapter, handler):
     takeoff(handler, adapter)
-    # Change simulated voltage independently of the companion battery model.
-    set_sim_parameter(adapter, "SIM_BATT_VOLTAGE", 10.75)
+    # Keep voltage sag well away from the critical-LAND threshold while
+    # exercising the independent native low-voltage RTL path.
+    set_sim_parameter(adapter, "BATT_LOW_VOLT", 12)
+    set_sim_parameter(adapter, "SIM_BATT_VOLTAGE", 11.625)
     until(lambda: adapter.telemetry.mode == "RTL", adapter.poll, "native low battery RTL", 20)
     print("PASS low simulated battery voltage triggered native RTL", flush=True)
     until(lambda: ground(adapter), adapter.poll, "disarm after battery RTL", 65)
@@ -225,8 +227,10 @@ def _observe_crash(child, marker, simulator, client):
           observe, "crash LAND disarm", 45)
 
 
-def cli_flight(port):
+def cli_flight(port, slm_port=None):
     args = [sys.executable, "-u", "-B", "-m", "dronepy", "--sitl-port", str(port), "--places", str(PLACES)]
+    if slm_port is not None:
+        args.extend(("--slm-port", str(slm_port)))
     with subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                           text=True, cwd=ROOT) as cli:
         output = Queue()
@@ -260,8 +264,8 @@ def cli_flight(port):
         try:
             wait_for("SITL ready")
             for _ in range(30):
-                send("takeoff")
-                if wait_for("Type confirm", "Rejected:", timeout=5) == "Type confirm":
+                send("Please launch to 6 m." if slm_port is not None else "takeoff")
+                if wait_for("Type confirm", "Rejected:", timeout=30 if slm_port is not None else 5) == "Type confirm":
                     break
                 time.sleep(2)
             else:
@@ -278,13 +282,14 @@ def cli_flight(port):
                 while not output.empty():
                     print(output.get() or "", end="", flush=True)
                 raise AssertionError(f"CLI exited with status {status}")
-            print("PASS python -m dronepy SITL CLI preview, confirm, takeoff, land and exit", flush=True)
+            label = " with Q4_K_M function-call inference" if slm_port is not None else ""
+            print(f"PASS python -m dronepy SITL CLI preview, confirm, takeoff, land and exit{label}", flush=True)
         finally:
             if cli.poll() is None:
                 cli.kill()
 
 
-def run(binary, name, port):
+def run(binary, name, port, slm_port=None):
     with tempfile.TemporaryDirectory(prefix="dronepy-sitl-") as temporary:
         directory = Path(temporary)
         log = directory / "arducopter.log"
@@ -302,7 +307,7 @@ def run(binary, name, port):
                 if name == "crash":
                     companion_crash(port, directory)
                 elif name == "cli":
-                    cli_flight(port)
+                    cli_flight(port, slm_port)
                 else:
                     adapter = ArduCopterSITL(port)
                     print(f"SITL {name}: connected on TCP {port}", flush=True)
@@ -327,6 +332,7 @@ def main():
     parser.add_argument("--binary", type=Path)
     parser.add_argument("--child", nargs=2)
     parser.add_argument("--port", type=int, default=25763)
+    parser.add_argument("--slm-port", type=int, help="Use the local model server for the CLI scenario")
     available = ("flight", "telemetry", "crash", "fence", "battery", "cli")
     parser.add_argument("--scenario", choices=available, action="append")
     args = parser.parse_args()
@@ -337,7 +343,7 @@ def main():
         parser.error("--binary is required")
     scenarios = args.scenario or available
     for index, scenario in enumerate(scenarios):
-        run(args.binary.resolve(), scenario, args.port + index * 10)
+        run(args.binary.resolve(), scenario, args.port + index * 10, args.slm_port)
 
 
 if __name__ == "__main__":
