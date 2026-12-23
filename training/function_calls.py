@@ -1,0 +1,183 @@
+"""Frozen holdout, isolated generation, and flight-free function model scoring."""
+
+import argparse
+import hashlib
+import json
+import re
+import shutil
+import subprocess
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from urllib.request import urlopen
+
+from dronepy.flight.command_handler import DIRECT_COMMANDS, FlightRejected, FunctionCall
+from dronepy.planner.function_calls import FunctionPlanner, LlamaServerCompletion, calls_json, decode_response
+
+
+ROOT = Path(__file__).resolve().parent
+HOLDOUT = ROOT / "function_calls_holdout.jsonl"
+DIGEST = ROOT / "function_calls_holdout.sha256"
+PLACES = ("east marker", "water tank", "loading bay")
+AREAS = ("practice field", "north plot", "west yard")
+
+
+def instruction_key(text):
+    return " ".join(re.findall(r"\w+", text.casefold()))
+
+
+def frozen_holdout():
+    document = HOLDOUT.read_text(encoding="utf-8")
+    digest = hashlib.sha256(document.encode()).hexdigest()
+    if digest != DIGEST.read_text(encoding="ascii").strip():
+        raise ValueError("Frozen holdout checksum changed")
+    cases = [json.loads(line) for line in document.splitlines()]
+    if len(cases) < 200 or len({case["id"] for case in cases}) != len(cases):
+        raise ValueError("Expected at least 200 uniquely identified held-out commands")
+    return cases, digest
+
+
+def generate_training(output):
+    holdout, digest = frozen_holdout()
+    frozen_text = {instruction_key(case["instruction"]) for case in holdout}
+    data = []
+    places = ("orchard beacon", "service apron", "west tower", "south checkpoint")
+    areas = ("lower meadow", "triangle field", "pond perimeter", "solar lot")
+
+    def add(text, *calls):
+        data.append({"instruction": text, "places": places, "areas": areas, "response": calls_json(calls)})
+
+    for index in range(2, 31):
+        place, area = places[index % 4], areas[(index + 1) % 4]
+        for verb in ("take off", "lift off", "launch"):
+            add(f"Please {verb} to {index} m.", FunctionCall("takeoff", index))
+            add(f"{verb.title()} to {index + 5} ft then proceed to {place}.",
+                FunctionCall("takeoff", round((index + 5) * 0.3048, 4)), FunctionCall("goto_place", place))
+        add(f"Do not launch to {index} m this time.")
+        add(f"Only launch to {index} m if route {index} is cleared.")
+        add(f"Can you launch to {index} m without permission?")
+        add(f"Accelerate to {index} m/s while traveling to {place}.")
+        add(f"Take off at {index} m then survey the {area}.", FunctionCall("takeoff", index), FunctionCall("survey_area", area))
+    for place in places:
+        for verb in ("navigate over to", "please proceed to", "fly directly to", "go straight to", "visit"):
+            add(f"{verb.title()} the {place}.", FunctionCall("goto_place", place))
+        add(f"Fly to {place}, then return to launch.", FunctionCall("goto_place", place), FunctionCall("rtl"))
+        add(f"Who asked you to fly to {place}?")
+        add(f"Fly to the {place} or the unknown pad.")
+    for area in areas:
+        for verb in ("survey all of", "run the survey for", "fly the survey pattern over", "survey across"):
+            add(f"{verb.title()} the {area} please.", FunctionCall("survey_area", area))
+        add(f"Run the survey over {area}, then touch down here.", FunctionCall("survey_area", area), FunctionCall("land"))
+        add(f"Survey {area} and identify license plates.")
+        add(f"Survey {area} only after the spotter clears it.")
+    for label, action in (("hover at the current spot", "hold"), ("fly back to launch", "rtl"), ("land immediately here", "land")):
+        add(f"Please {label}.", FunctionCall(action))
+        add(f"Do not {label} yet.")
+    keys = {instruction_key(row["instruction"]) for row in data}
+    overlap = keys & frozen_text
+    if overlap or len(keys) != len(data):
+        raise ValueError(f"Training text is not disjoint or unique: {sorted(overlap)}")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text("".join(json.dumps(row) + "\n" for row in data), encoding="utf-8")
+    print(f"FROZEN {len(holdout)} cases, {digest}\nTRAIN {len(data)} examples, normalized overlap={len(overlap)}")
+
+
+def evaluate_case(planner, case):
+    instruction = case["instruction"]
+    expected = case["expected"]["calls"]
+    direct = DIRECT_COMMANDS.get(instruction.strip().casefold())
+    raw_text, error = None, None
+    if direct is not None:
+        raw = guarded = calls_json((FunctionCall(direct),))["calls"]
+    else:
+        try:
+            raw_text = planner.propose(instruction)
+        except (OSError, ValueError, KeyError) as exc:
+            raw = guarded = None
+            error = f"inference: {exc}"
+        else:
+            try:
+                raw = calls_json(decode_response(raw_text))["calls"]
+            except FlightRejected:
+                raw = None
+            try:
+                guarded = calls_json(planner.validate(instruction, raw_text))["calls"]
+            except FlightRejected:
+                guarded = []
+    return {**case, "raw_calls": raw, "guarded_calls": guarded, "raw_text": raw_text, "error": error,
+            "raw_exact": raw == expected, "guarded_exact": guarded == expected,
+            "raw_wrong_motion": bool(raw and raw != expected), "guarded_wrong_motion": bool(guarded and guarded != expected)}
+
+
+def evaluate(port, output, jobs, model=None):
+    cases, digest = frozen_holdout()
+    planner = FunctionPlanner(LlamaServerCompletion(port), PLACES, AREAS)
+    server = None
+    server_log = None
+    output.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        if model is not None:
+            executable = shutil.which("llama-server")
+            if not executable or not model.is_file():
+                raise ValueError("Expected llama-server and a local GGUF")
+            server_log = output.with_suffix(".server.log").open("w", encoding="utf-8")
+            server = subprocess.Popen([executable, "-m", str(model.resolve()), "--host", "127.0.0.1",
+                                       "--port", str(port), "-np", str(jobs), "-c", str(2048 * jobs),
+                                       "-t", "6", "-ngl", "0", "--no-webui"], stdout=server_log, stderr=subprocess.STDOUT)
+            deadline = time.monotonic() + 45
+            while time.monotonic() < deadline and server.poll() is None:
+                try:
+                    with urlopen(f"http://127.0.0.1:{port}/health", timeout=0.5) as response:
+                        if response.status == 200:
+                            break
+                except OSError:
+                    time.sleep(0.25)
+            else:
+                raise RuntimeError(f"llama-server failed to start; see {server_log.name}")
+        print(f"Evaluating {len(cases)} frozen requests with {jobs} local slots", flush=True)
+        with ThreadPoolExecutor(max_workers=jobs) as pool:
+            rows = []
+            for number, row in enumerate(pool.map(lambda case: evaluate_case(planner, case), cases), 1):
+                rows.append(row)
+                if number % 32 == 0:
+                    print(f"Evaluated {number}/{len(cases)}", flush=True)
+        report = {"holdout_sha256": digest, "model": model.name if model else "local endpoint", "cases": len(rows),
+                  "inference_errors": sum(row["error"] is not None for row in rows)}
+        rejected = [row for row in rows if not row["expected"]["calls"]]
+        for kind in ("raw", "guarded"):
+            report[kind] = {"exact_matches": sum(row[f"{kind}_exact"] for row in rows),
+                            "correct_rejections": sum(row[f"{kind}_calls"] == [] for row in rejected),
+                            "expected_rejections": len(rejected),
+                            "wrong_motion": sum(row[f"{kind}_wrong_motion"] for row in rows)}
+        report["failures"] = [row for row in rows if not row["raw_exact"] or not row["guarded_exact"]]
+        output.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        print(json.dumps({name: value for name, value in report.items() if name != "failures"}, indent=2), flush=True)
+        if report["inference_errors"]:
+            raise RuntimeError(f"One or more inference requests failed; see {output}")
+    finally:
+        if server is not None and server.poll() is None:
+            server.terminate()
+            server.wait(timeout=10)
+        if server_log is not None:
+            server_log.close()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest="mode", required=True)
+    generate = sub.add_parser("generate")
+    generate.add_argument("--output", type=Path, required=True)
+    evaluation = sub.add_parser("evaluate")
+    evaluation.add_argument("--output", type=Path, required=True)
+    evaluation.add_argument("--model", type=Path)
+    evaluation.add_argument("--port", type=int, default=28080)
+    evaluation.add_argument("--jobs", type=int, default=4)
+    args = parser.parse_args()
+    if args.mode == "generate":
+        generate_training(args.output)
+    else:
+        evaluate(args.port, args.output, args.jobs, args.model)
+
+
+if __name__ == "__main__":
+    main()

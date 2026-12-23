@@ -12,6 +12,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from dronepy.planner.prompt_builder import build_planner_prompt
+from dronepy.planner.function_calls import build_function_prompt, decode_response
 
 REQUIRED_TOP_LEVEL = {
     "instruction",
@@ -42,6 +43,19 @@ def load_jsonl(path: str | Path) -> list[dict[str, Any]]:
 
 def validate_example(example: dict[str, Any]) -> None:
     """Raise ValueError if a training example does not match the required shape."""
+    if "places" in example or "areas" in example:
+        if set(example) != {"instruction", "places", "areas", "response"} or not isinstance(example["instruction"], str) or not example["instruction"].strip():
+            raise ValueError("Invalid function-call training example")
+        for key in ("places", "areas"):
+            if not isinstance(example[key], list) or any(not isinstance(name, str) or not name.strip() for name in example[key]):
+                raise ValueError(f"Expected named destinations in {key}")
+        calls = decode_response(json.dumps(example["response"]))
+        for call in calls:
+            if call.name == "goto_place" and call.argument not in example["places"]:
+                raise ValueError("Unknown place in function-call training example")
+            if call.name == "survey_area" and call.argument not in example["areas"]:
+                raise ValueError("Unknown area in function-call training example")
+        return
     missing = REQUIRED_TOP_LEVEL - set(example)
     if missing:
         raise ValueError(f"Example missing required fields: {', '.join(sorted(missing))}")
@@ -80,6 +94,8 @@ def validate_example(example: dict[str, Any]) -> None:
 def build_prompt(example: dict[str, Any]) -> str:
     """Build the exact planner prompt format used by DronePy."""
     validate_example(example)
+    if "places" in example:
+        return build_function_prompt(example["instruction"], example["places"], example["areas"])
 
     fc = example["hardware"]["fc"]
     controller_family = fc["controller_family"] if "controller_family" in fc else fc["family"]

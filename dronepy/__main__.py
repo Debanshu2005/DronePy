@@ -16,6 +16,7 @@ def main() -> None:
     parser.add_argument("--sitl-port", type=int, help="Enable Stage 1 flight via a local ArduCopter SITL TCP port")
     parser.add_argument("--airsim-port", type=int, help="Enable flight via a local AirSim TCP port")
     parser.add_argument("--vehicle", help="Named AirSim SimpleFlight vehicle")
+    parser.add_argument("--slm-port", type=int, help="Local llama.cpp server port for function-call planning")
     parser.add_argument("--places", help="Saved-places JSON file for the Stage 1 SITL runtime")
     parser.add_argument(
         "--planner-only",
@@ -31,21 +32,23 @@ def main() -> None:
             parser.error("--airsim-port requires --vehicle and excludes --sitl-port")
         if args.airsim_port is None and args.vehicle:
             parser.error("--vehicle requires --airsim-port")
+        if args.slm_port is not None and not 1024 <= args.slm_port <= 65535:
+            parser.error("--slm-port must be between 1024 and 65535")
         from .flight.cli import run_airsim, run_sitl
         from .flight.command_handler import FlightRejected
 
         try:
             if args.airsim_port is not None:
-                run_airsim(args.airsim_port, args.vehicle, args.places, args.request)
+                run_airsim(args.airsim_port, args.vehicle, args.places, args.request, args.slm_port)
             else:
-                run_sitl(args.sitl_port, args.places, args.request)
+                run_sitl(args.sitl_port, args.places, args.request, args.slm_port)
         except (FlightRejected, OSError, ImportError) as exc:
             parser.exit(1, f"SITL: {exc}\n")
         except KeyboardInterrupt:
             return
         return
-    if args.places or args.vehicle:
-        parser.error("--places and --vehicle require a simulator")
+    if args.places or args.vehicle or args.slm_port is not None:
+        parser.error("--places, --vehicle and --slm-port require a simulator")
 
     runtime = DroneRuntime(planner=NullPlanner(), config_path=args.config)
     if args.request:

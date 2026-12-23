@@ -112,7 +112,11 @@ class CommandHandler:
             self.pending = None
             return self.manager.interrupt(direct)
         self.pending = None
-        calls = parse_function_calls(self.planner(instruction))
+        return self.accept_planner_output(self.planner(instruction))
+
+    def accept_planner_output(self, payload):
+        self.pending = None
+        calls = parse_function_calls(payload)
         self.pending = self.manager.prepare(calls)
         return self.pending
 

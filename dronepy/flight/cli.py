@@ -6,26 +6,47 @@ from queue import Empty, Queue
 from threading import Thread
 
 from .arducopter import ArduCopterSITL
-from .command_handler import CommandHandler, FlightRejected
+from .command_handler import DIRECT_COMMANDS, CommandHandler, FlightRejected
 from .flight_manager import FlightPlan, FlightManager, FlightSettings
 
 
-def run_sitl(port, places, first_instruction=None):
+def run_sitl(port, places, first_instruction=None, slm_port=None):
     settings = FlightSettings.load(places)
-    run_simulator(ArduCopterSITL(port), settings, first_instruction)
+    run_simulator(ArduCopterSITL(port), settings, first_instruction, slm_port)
 
 
-def run_airsim(port, vehicle, places, first_instruction=None):
+def run_airsim(port, vehicle, places, first_instruction=None, slm_port=None):
     from .airsim_backend import AirSimSITL
 
     settings = FlightSettings.load(places)
-    run_simulator(AirSimSITL(port, vehicle), settings, first_instruction)
+    run_simulator(AirSimSITL(port, vehicle), settings, first_instruction, slm_port)
 
 
-def run_simulator(adapter, settings, first_instruction=None):
+def run_simulator(adapter, settings, first_instruction=None, slm_port=None):
     manager = FlightManager(adapter, settings)
     handler = CommandHandler(manager)
     commands = Queue()
+    results = Queue()
+    generation = 0
+    model_busy = False
+    planner = None
+    if slm_port is not None:
+        from ..planner.function_calls import FunctionPlanner, LlamaServerCompletion
+
+        planner = FunctionPlanner(LlamaServerCompletion(slm_port), settings.places, settings.areas)
+
+    def infer(instruction, request_id):
+        try:
+            results.put((request_id, planner(instruction), None))
+        except (OSError, ValueError, KeyError) as exc:
+            results.put((request_id, None, str(exc)))
+
+    def show(result):
+        if isinstance(result, FlightPlan):
+            print(json.dumps(asdict(result), indent=2))
+            print("Type confirm to execute this plan or decline to discard it.")
+        else:
+            print(result)
 
     def read_commands():
         try:
@@ -47,6 +68,16 @@ def run_simulator(adapter, settings, first_instruction=None):
             try:
                 command = commands.get(timeout=0.05)
             except Empty:
+                if not results.empty():
+                    request_id, payload, error = results.get_nowait()
+                    model_busy = False
+                    if request_id == generation:
+                        try:
+                            if error:
+                                raise FlightRejected(error)
+                            show(handler.accept_planner_output(payload))
+                        except FlightRejected as exc:
+                            print(f"Rejected: {exc}")
                 continue
             if command is None or command.strip().casefold() == "quit":
                 break
@@ -55,15 +86,19 @@ def run_simulator(adapter, settings, first_instruction=None):
                 if control == "confirm":
                     handler.confirm()
                 elif control == "decline":
+                    generation += 1
                     handler.decline()
                     print("Plan declined")
                 elif control:
-                    result = handler.submit(command)
-                    if isinstance(result, FlightPlan):
-                        print(json.dumps(asdict(result), indent=2))
-                        print("Type confirm to execute this plan or decline to discard it.")
+                    generation += 1
+                    if planner is not None and control not in DIRECT_COMMANDS:
+                        if model_busy:
+                            raise FlightRejected("The planner is still processing a request")
+                        handler.decline()
+                        model_busy = True
+                        Thread(target=infer, args=(command, generation), daemon=True).start()
                     else:
-                        print(result)
+                        show(handler.submit(command))
             except FlightRejected as exc:
                 print(f"Rejected: {exc}")
     finally:
