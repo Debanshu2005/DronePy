@@ -1,0 +1,31 @@
+[Unit]
+Description=PhoneOS Drone4 Unified Service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pi
+Group=pi
+SupplementaryGroups=video dialout
+WorkingDirectory=/home/pi/Projects/PhoneOS
+Environment="PYTHONPATH=/home/pi/Projects/PhoneOS"
+Environment="DRONEOS_PERCEPTION=1"
+Environment="DRONEOS_EXTERNAL_RELAY=1"
+
+# Resource constraints for Raspberry Pi
+CPUQuota=250%
+MemoryMax=2500M
+MemoryHigh=2000M
+IOWeight=100
+OOMScoreAdjust=0
+Nice=-2
+
+ExecStart=/home/pi/Projects/PhoneOS/.venv-pi/bin/python start_drone4.py
+Restart=on-failure
+RestartSec=5s
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
