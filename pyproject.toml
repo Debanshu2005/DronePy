@@ -8,10 +8,38 @@ version = "0.1.0"
 description = "Lightweight onboard drone orchestration scaffold for Raspberry Pi."
 readme = "README.md"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = ["pydantic>=2,<3"]
+
+[project.optional-dependencies]
+sitl = ["pymavlink>=2.4", "pyserial>=3.5"]
+airsim = [
+    "airsim==1.8.1",
+    "numpy>=1.26",
+    "opencv-contrib-python>=4.9",
+    "msgpack-rpc-python>=0.4.1",
+    "backports.ssl-match-hostname>=3.7.0.1; python_version >= '3.12'",
+]
+perception = ["numpy>=1.26", "opencv-contrib-python>=4.9", "onnxruntime>=1.20"]
+llama = ["llama-cpp-python>=0.3"]
+training = [
+    "torch>=2.7",
+    "transformers>=5.9,<6",
+    "trl>=1.5,<2",
+    "datasets>=3",
+    "peft>=0.17",
+    "accelerate>=1",
+    "safetensors>=0.5",
+    "sentencepiece>=0.2",
+]
+quantized-training = ["bitsandbytes>=0.46"]
 
 [tool.setuptools.packages.find]
 where = ["."]
+include = ["dronepy", "dronepy.*", "src.dronepy", "src.dronepy.*", "third_party.DroneSwarm", "third_party.DroneSwarm.DroneOS", "third_party.DroneSwarm.DroneOS.*"]
+exclude = ["third_party.DroneSwarm.DroneOS.tests*", "third_party.DroneSwarm.DroneOS.configs*"]
+
+[tool.setuptools.package-data]
+"third_party.DroneSwarm" = ["LICENSE", "models/garbage.onnx"]
 
 [tool.pyrefly]
 search_path = ["."]

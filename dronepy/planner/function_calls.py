@@ -1,4 +1,4 @@
-"""Schema-constrained LLM planning with independent command grounding."""
+"""Grounded commands and schema-constrained model fallback for preview."""
 
 import json
 import re
@@ -54,9 +54,31 @@ def calls_json(calls):
 
 
 _TAKEOFF = r"(?:take\s?off|launch|lift off|get airborne|take flight)"
-_ALTITUDE = r"([0-9]+(?:\.[0-9]+)?)\s*(meters?|metres?|m|feet|foot|ft)"
+_ALTITUDE = r"([+-]?[0-9]+(?:\.[0-9]+)?)\s*(meters?|metres?|m|feet|foot|ft)"
 _GOTO = r"(?:go(?: straight| directly| over)? to|fly(?: directly| over)? to|navigate(?: over)? to|head(?: straight)? to|travel(?: directly)? to|move to|visit|proceed to|set course for|make for)"
 _SURVEY = r"(?:survey(?: all of| across| the full)?|run (?:a|the) survey (?:at|over|for)|fly (?:the survey pattern|survey passes) (?:over|at))"
+
+_NEGATION = re.compile(r"\b(?:no|not|never|neither|nor|without|avoid|refrain|cancel|skip|stand down|hold off)\b|\b\w+n['’]t\b|\b(?:dont|cant|cannot|wont)\b")
+_QUESTION = re.compile(r"(?:^|[.!,:;]\s*)\b(?:can|could|would|should|will|shall|may|is|are|do|does|did|"
+                       r"what|why|when|where|who|whom|whose|which|how)\b|\b(?:wonder|tell me whether)\b")
+_CONDITION = re.compile(r"\b(?:if|unless|until|whenever|once|when|wherever|provided|assuming|whether|otherwise|"
+                        r"before|after|while|tomorrow|every|in case|as long as|as soon as|on condition|only|"
+                        r"barring|depending on|subject to|in the event|except)\b")
+_SCHEDULE = re.compile(r"^(?:at|on|upon)\b|\b(?:at|on)\s+(?:(?:the|my|your|next|first|second)\s+)+(?:signal|cue|whistle|count|bell)\b")
+
+
+def screen_instruction(instruction):
+    text = instruction.strip().casefold().replace("’", "'")
+    if not text or len(text) > 1000 or any(ord(char) < 32 for char in text):
+        raise FlightRejected("Enter one complete flight instruction")
+    # A polite prefix does not turn an indirect question into an instruction.
+    query = re.sub(r"^please[ ,]+", "", text)
+    if "?" in text or _QUESTION.search(query):
+        raise FlightRejected("Questions cannot be used as flight instructions")
+    if _NEGATION.search(text):
+        raise FlightRejected("Negated flight instructions are rejected")
+    if _CONDITION.search(text) or _SCHEDULE.search(query):
+        raise FlightRejected("Conditional or scheduled flight instructions are rejected")
 
 
 def grounded_calls(instruction, places, areas):
@@ -76,7 +98,7 @@ def grounded_calls(instruction, places, areas):
                                     + r"(?: above (?:home|the launch point))?", text):
             value = float(match[1]) * (0.3048 if match[2] in {"ft", "feet", "foot"} else 1)
             if not 2 <= value <= 120:
-                return ()
+                raise FlightRejected("Requested takeoff altitude is outside supported limits")
             result.append(FunctionCall("takeoff", round(value, 4)))
         elif match := re.fullmatch(_GOTO + r" (.+)", text):
             name = _saved_name(match[1], places)
@@ -125,26 +147,42 @@ class LlamaServerCompletion:
 
 
 class FunctionPlanner:
-    def __init__(self, completion, places, areas):
+    def __init__(self, completion, places, areas, max_altitude_m=120):
         self.completion = completion
         self.places, self.areas = tuple(places), tuple(areas)
         self.schema = output_schema(self.places, self.areas)
+        self.max_altitude_m = max_altitude_m
 
     def propose(self, instruction):
         return self.completion(build_function_prompt(instruction, self.places, self.areas), self.schema)
 
-    def validate(self, instruction, payload):
-        calls = decode_response(payload)
-        if not calls or calls != grounded_calls(instruction, self.places, self.areas):
-            raise FlightRejected("Planner output is unclear, unsupported or does not match the request")
+    def validate(self, calls):
+        if not calls:
+            raise FlightRejected("The planner returned no supported flight plan")
+        for call in calls:
+            if call.name == "goto_place" and call.argument not in self.places:
+                raise FlightRejected(f"Unknown saved place: {call.argument}")
+            if call.name == "survey_area" and call.argument not in self.areas:
+                raise FlightRejected(f"Unknown saved area: {call.argument}")
+            if call.name == "takeoff" and call.argument is not None and not 2 <= call.argument <= self.max_altitude_m:
+                raise FlightRejected("Takeoff altitude is outside configured limits")
         return calls
 
+    def select(self, instruction, propose=None):
+        screen_instruction(instruction)
+        calls = grounded_calls(instruction, self.places, self.areas)
+        if calls:
+            return self.validate(calls), "grounded"
+        return self.validate(decode_response((propose or self.propose)(instruction))), "model"
+
     def __call__(self, instruction):
-        return json.dumps(calls_json(self.validate(instruction, self.propose(instruction))))
+        calls, _ = self.select(instruction)
+        return json.dumps(calls_json(calls))
 
 
 def route_without_flight(planner, instruction):
     direct = DIRECT_COMMANDS.get(instruction.strip().casefold())
     if direct:
         return (FunctionCall(direct),)
-    return planner.validate(instruction, planner.propose(instruction))
+    calls, _ = planner.select(instruction)
+    return calls

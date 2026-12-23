@@ -1,7 +1,6 @@
 """Interactive user interface for the isolated Stage 1 SITL runtime."""
 
 import json
-from dataclasses import asdict
 from queue import Empty, Queue
 from threading import Thread
 
@@ -33,17 +32,22 @@ def run_simulator(adapter, settings, first_instruction=None, slm_port=None):
     if slm_port is not None:
         from ..planner.function_calls import FunctionPlanner, LlamaServerCompletion
 
-        planner = FunctionPlanner(LlamaServerCompletion(slm_port), settings.places, settings.areas)
+        planner = FunctionPlanner(LlamaServerCompletion(slm_port), settings.places, settings.areas, settings.max_altitude_m)
 
     def infer(instruction, request_id):
         try:
-            results.put((request_id, planner(instruction), None))
-        except (OSError, ValueError, KeyError) as exc:
-            results.put((request_id, None, str(exc)))
+            from ..planner.function_calls import calls_json
 
-    def show(result):
+            calls, source = planner.select(instruction)
+            results.put((request_id, json.dumps(calls_json(calls)), source, None))
+        except (OSError, ValueError, KeyError) as exc:
+            results.put((request_id, None, None, str(exc)))
+
+    def show(result, source=None):
         if isinstance(result, FlightPlan):
-            print(json.dumps(asdict(result), indent=2))
+            if source == "model":
+                print("The model interpreted this request. Verify every action before confirming.")
+            print(result.describe())
             print("Type confirm to execute this plan or decline to discard it.")
         else:
             print(result)
@@ -69,13 +73,13 @@ def run_simulator(adapter, settings, first_instruction=None, slm_port=None):
                 command = commands.get(timeout=0.05)
             except Empty:
                 if not results.empty():
-                    request_id, payload, error = results.get_nowait()
+                    request_id, payload, source, error = results.get_nowait()
                     model_busy = False
                     if request_id == generation:
                         try:
                             if error:
                                 raise FlightRejected(error)
-                            show(handler.accept_planner_output(payload))
+                            show(handler.accept_planner_output(payload), source)
                         except FlightRejected as exc:
                             print(f"Rejected: {exc}")
                 continue

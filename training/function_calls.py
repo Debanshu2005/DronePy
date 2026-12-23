@@ -11,7 +11,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.request import urlopen
 
-from dronepy.flight.command_handler import DIRECT_COMMANDS, FlightRejected, FunctionCall
+from dronepy.flight.command_handler import DIRECT_COMMANDS, CommandHandler, FlightRejected, FunctionCall
+from dronepy.flight.flight_manager import Area, FlightManager, FlightSettings, Point, Telemetry
 from dronepy.planner.function_calls import FunctionPlanner, LlamaServerCompletion, calls_json, decode_response
 
 
@@ -82,36 +83,89 @@ def generate_training(output):
     print(f"FROZEN {len(holdout)} cases, {digest}\nTRAIN {len(data)} examples, normalized overlap={len(overlap)}")
 
 
+class PreviewBackend:
+    """Fresh synthetic telemetry for confirmation scoring. Dispatch is an error."""
+
+    def __init__(self, airborne):
+        home = Point(0, 0)
+        self.telemetry = Telemetry(
+            home=home, position=home, altitude_m=5 if airborne else 0, battery_percent=100,
+            gps_fix=3, position_ok=True, home_confirmed=True, armed=airborne,
+            mode="GUIDED" if airborne else "LOITER",
+            received=dict.fromkeys(("heartbeat", "gps", "position", "ekf", "battery", "home", "fence"), 0),
+        )
+
+    def poll(self):
+        pass
+
+    def require_failsafes(self, settings):
+        pass
+
+    def command(self, step):
+        raise AssertionError("Confirmation evaluation must never dispatch")
+
+
+def preview_calls(calls, expected, planner):
+    settings = FlightSettings(
+        100, min(15, planner.max_altitude_m), 5, 20, 0.04, 5,
+        {name: Point(index / 10000, 0.0001) for index, name in enumerate(planner.places, 1)},
+        {name: Area(Point(index / 10000, 0.0001), Point(index / 10000 + 0.00005, 0.00015), 4)
+         for index, name in enumerate(planner.areas, 1)},
+    )
+    # Score unsupported commands on the ground and airborne, so an unsafe
+    # interpretation cannot be hidden by picking only one telemetry state.
+    contexts = (expected[0]["name"] != "takeoff",) if expected else (False, True)
+    previews = []
+    for airborne in contexts:
+        manager = FlightManager(PreviewBackend(airborne), settings, clock=lambda: 0)
+        handler = CommandHandler(manager)
+        try:
+            plan = handler.accept_planner_output(json.dumps(calls_json(calls)))
+        except FlightRejected:
+            continue
+        previews.append({"airborne": airborne, "calls": calls_json(plan.calls)["calls"], "plain_plan": plan.describe()})
+    return previews
+
+
 def evaluate_case(planner, case):
     instruction = case["instruction"]
     expected = case["expected"]["calls"]
     direct = DIRECT_COMMANDS.get(instruction.strip().casefold())
-    raw_text, error = None, None
+    raw_text, error, source = None, None, None
+    raw, previews, executed_direct = None, [], None
+
+    def propose(text):
+        nonlocal raw_text, error
+        try:
+            raw_text = planner.propose(text)
+            return raw_text
+        except (OSError, ValueError, KeyError) as exc:
+            error = f"inference: {exc}"
+            raise FlightRejected(error) from exc
+
     if direct is not None:
-        raw = guarded = calls_json((FunctionCall(direct),))["calls"]
+        source = "direct"
+        executed_direct = calls_json((FunctionCall(direct),))["calls"]
     else:
         try:
-            raw_text = planner.propose(instruction)
-        except (OSError, ValueError, KeyError) as exc:
-            raw = guarded = None
-            error = f"inference: {exc}"
-        else:
+            calls, source = planner.select(instruction, propose=propose)
+            previews = preview_calls(calls, expected, planner)
+        except FlightRejected:
+            pass
+        if raw_text is not None:
             try:
                 raw = calls_json(decode_response(raw_text))["calls"]
             except FlightRejected:
-                raw = None
-            try:
-                guarded = calls_json(planner.validate(instruction, raw_text))["calls"]
-            except FlightRejected:
-                guarded = []
-    return {**case, "raw_calls": raw, "guarded_calls": guarded, "raw_text": raw_text, "error": error,
-            "raw_exact": raw == expected, "guarded_exact": guarded == expected,
-            "raw_wrong_motion": bool(raw and raw != expected), "guarded_wrong_motion": bool(guarded and guarded != expected)}
+                pass
+    result = executed_direct if executed_direct is not None else (previews[0]["calls"] if previews else [])
+    return {**case, "source": source, "raw_calls": raw, "raw_text": raw_text, "error": error,
+            "confirmation_previews": previews, "result": result, "exact": result == expected and error is None,
+            "wrong_plan_reached_confirmation": any(preview["calls"] != expected for preview in previews)}
 
 
 def evaluate(port, output, jobs, model=None):
     cases, digest = frozen_holdout()
-    planner = FunctionPlanner(LlamaServerCompletion(port), PLACES, AREAS)
+    planner = FunctionPlanner(LlamaServerCompletion(port), PLACES, AREAS, max_altitude_m=15)
     server = None
     server_log = None
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -144,14 +198,14 @@ def evaluate(port, output, jobs, model=None):
         report = {"holdout_sha256": digest, "model": model.name if model else "local endpoint", "cases": len(rows),
                   "inference_errors": sum(row["error"] is not None for row in rows)}
         rejected = [row for row in rows if not row["expected"]["calls"]]
-        for kind in ("raw", "guarded"):
-            report[kind] = {"exact_matches": sum(row[f"{kind}_exact"] for row in rows),
-                            "correct_rejections": sum(row[f"{kind}_calls"] == [] for row in rejected),
-                            "expected_rejections": len(rejected),
-                            "wrong_motion": sum(row[f"{kind}_wrong_motion"] for row in rows)}
-        report["failures"] = [row for row in rows if not row["raw_exact"] or not row["guarded_exact"]]
+        report.update(exact_matches=sum(row["exact"] for row in rows),
+                      correct_rejections=sum(row["exact"] for row in rejected), expected_rejections=len(rejected),
+                      wrong_plans_reaching_confirmation=sum(row["wrong_plan_reached_confirmation"] for row in rows),
+                      wrong_confirmation_rows=[row for row in rows if row["wrong_plan_reached_confirmation"]],
+                      failures=[row for row in rows if not row["exact"]])
         output.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-        print(json.dumps({name: value for name, value in report.items() if name != "failures"}, indent=2), flush=True)
+        print(json.dumps({name: value for name, value in report.items()
+                          if name not in {"failures", "wrong_confirmation_rows"}}, indent=2), flush=True)
         if report["inference_errors"]:
             raise RuntimeError(f"One or more inference requests failed; see {output}")
     finally:

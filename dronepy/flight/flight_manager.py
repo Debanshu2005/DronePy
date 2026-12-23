@@ -127,6 +127,24 @@ class FlightPlan:
     distance_m: float
     battery_required_percent: float
 
+    def describe(self, labels=None):
+        takeoff_altitude = next((step.altitude_m for step in self.steps if step.action == "takeoff"), None)
+        cruise_altitude = next((step.altitude_m for step in self.steps if step.action == "goto"), None)
+        actions = {
+            "takeoff": f"Take off to {takeoff_altitude or 0:g} metres above home.",
+            "goto_place": f"Fly to {{name}} at {cruise_altitude or 0:g} metres above home.",
+            "survey_area": f"Fly a survey pattern over {{name}} at {cruise_altitude or 0:g} metres above home.",
+            "hold": "Hold the vehicle in place.",
+            "rtl": "Return to the launch point.",
+            "land": "Land at the current location.",
+        }
+        names = labels or {}
+        lines = [f"{number}. {actions[call.name].format(name=names.get(call.argument, repr(call.argument)))}"
+                 for number, call in enumerate(self.calls, 1)]
+        lines.append(f"Safety estimate including return to home is {self.distance_m:.1f} metres "
+                     f"and requires at least {self.battery_required_percent:.1f}% battery.")
+        return "\n".join(lines)
+
 
 class FlightManager:
     def __init__(self, adapter: FlightBackend, settings, clock=time.monotonic, report=print):

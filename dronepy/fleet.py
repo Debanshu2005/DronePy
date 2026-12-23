@@ -4,7 +4,6 @@ import argparse
 import json
 import time
 from copy import deepcopy
-from dataclasses import asdict
 from queue import Empty, Queue
 from threading import Thread
 from uuid import uuid4
@@ -149,7 +148,10 @@ def console(fleet, detections=None, planner=None):
 
     def show(proposals):
         for lease, preview in proposals:
-            print(json.dumps({"lease": asdict(lease), "preview": asdict(preview)}, indent=2))
+            print(f"{lease.worker} will fly {lease.strip} on lease {lease.number}.")
+            labels = {call.argument: f"the {lease.strip} {call.argument.rsplit(':', 1)[-1]}"
+                      for call in preview.calls if call.name == "goto_place"}
+            print(preview.describe(labels))
         print("Type confirm NUMBER to authorize a shown lease.")
 
     def receive():
@@ -259,7 +261,7 @@ def main():
         if args.slm_port is not None:
             from .planner.function_calls import FunctionPlanner, LlamaServerCompletion
 
-            planner = FunctionPlanner(LlamaServerCompletion(args.slm_port), settings.places, settings.areas)
+            planner = FunctionPlanner(LlamaServerCompletion(args.slm_port), settings.places, settings.areas, settings.max_altitude_m)
         console(fleet, perception, planner)
     except (OSError, ValueError, ImportError) as exc:
         parser.exit(1, f"Fleet: {exc}\n")

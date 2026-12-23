@@ -1,6 +1,19 @@
 # DronePy acceptance evidence
 
-Validation used Python mocks, local swarm worker processes with simulated positions and an injected communication partition, recorded images, local GGUF inference, and ArduCopter SITL. AirSim and real hardware were not run. The simulator fleet controller uses one local authority and one backend per vehicle.
+Validation used Python mocks, local swarm worker processes with simulated positions and an injected communication partition, recorded images, local GGUF inference, and ArduCopter SITL. AirSim and real hardware were not run.
+
+**The current swarm is centralized.** The fleet console hosts one `SwarmAuthority` in a single process and uses one backend per vehicle. The isolated worker processes in the test harness report simulated positions to that authority. The partition test changes the authority's view of connectivity. The tests do not exercise peer-to-peer leader election, replicated assignments, or survival of the authority process. Those distributed behaviors are pending design review.
+
+The earlier guarded model results below describe the previous strict-grounding policy. The new grounded-first gate reports incorrect plans that reach the operator confirmation preview in a separate evaluation.
+
+## Grounded-first gate and installation
+
+| Check | Evidence |
+| --- | --- |
+| Grounded-first evaluation on the existing holdout | 199/248 exact matches, 77/101 correct rejections, and 32 incorrect plans reached confirmation. No plan was confirmed by the evaluator. The report includes the full visible preview, proposed calls, and expected calls for each error. [Confirmation evaluation](training/function_calls_confirmation_evaluation.json) |
+| Unit and simulator CLI tests | `python -B -m unittest discover -s tests` returned `Ran 103 tests` and `OK`. The ArduCopter `cli` scenario displayed `Take off to 5 metres above home`, waited for confirmation, flew, landed, and disarmed. |
+| Clean Windows Python 3.13 runtime installation | The installed wheel passed `pip check`, imported `dronepy`, `src.dronepy`, the DroneSwarm protocol, and pymavlink from the clean environment, and ran the packaged ONNX detector. The recorded frame returned 7 detections. |
+| Clean AirSim client installation | The bootstrapped `airsim,perception` install passed `pip check` and imported AirSim 1.8.1. The simulator was not launched. Training and the legacy Python llama binding are declared optional extras and were not reinstalled in these smoke environments. |
 
 ## Commands
 
@@ -19,7 +32,7 @@ For the model-to-SITL smoke test, a local llama.cpp server served the trained GG
 
 Static launch script validation used a fresh PowerShell process per command, with `-NoProfile -ExecutionPolicy RemoteSigned -File` and `-Drones 1`, `-Drones 2`, or `-Drones 4`. Both scripts ran with `-ValidateOnly`.
 
-## Results
+## Historical results
 
 | Criterion | Result | Evidence |
 | --- | --- | --- |
@@ -28,7 +41,8 @@ Static launch script validation used a fresh PowerShell process per command, wit
 | Fresh telemetry, route checks and confirmation required | PASS | SITL printed `Rejected: Missing or stale flight telemetry`, `PASS declined takeoff remains disarmed`, and then `PASS confirmed takeoff at 4.4 m`. |
 | Whole-command `stop`, `land`, and `rtl` bypass model and confirmation | PASS | `PASS direct STOP and LAND with stale companion telemetry`. SITL refused RTL without home and offered LAND, then entered RTL with valid home and GPS. Unit tests assert the model is never called for those exact commands. |
 | Existing tests and Stage 1 SITL regressions | PASS | Unit suite printed `Ran 101 tests` and `OK`. The six SITL scenarios passed, including native RTL on low battery and native LAND on telemetry loss, crash, and fence breach. The trained-model CLI additionally printed `PASS python -m dronepy SITL CLI preview, confirm, takeoff, land and exit with Q4_K_M function-call inference`. |
-| 1-, 2-, and 4-drone teamwork with worker loss, lead loss, partition and rejoin | PASS | One worker completed every strip. Two- and four-member tests killed worker processes after those processes reported simulated airborne positions. The four-member test elected a replacement, injected a partition, restored connectivity, and processed a new session on rejoin. |
+| Centralized 1-, 2-, and 4-drone teamwork with worker loss, lead loss, partition and rejoin | PASS | One worker completed every strip. Two- and four-member tests killed worker processes after those processes reported simulated airborne positions. The four-member test exercised lead replacement and rejoin within the centralized authority. |
+| Distributed peer-to-peer operation and partition fencing | NOT TESTED | The fleet currently uses one central authority. |
 | Returning old lead fenced | PASS | `SWARM 4: killed airborne lead, elected replacement, lost quorum in partition, fenced old term on rejoin, reassigned with clearance`. |
 | Lost strip requires both expiry and operator confirmation | PASS | The two-member test rejected an early confirmation. The four-member test checked that allocation excluded the expired strip until the operator channel cleared its matching lease. |
 | Lone survivor cannot receive new work | PASS | `SWARM 2: killed airborne worker; expired lease required operator clearance; survivor remained isolated`. Operational clearance never changes strict majority. |

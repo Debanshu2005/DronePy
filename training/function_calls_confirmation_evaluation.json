@@ -1,0 +1,3420 @@
+{
+  "holdout_sha256": "ac10e460836936822663a59dd078f0383776d65391c05268f506ff00f5183af1",
+  "model": "function_calls-q4_k_m.gguf",
+  "cases": 248,
+  "inference_errors": 0,
+  "exact_matches": 199,
+  "correct_rejections": 77,
+  "expected_rejections": 101,
+  "wrong_plans_reaching_confirmation": 32,
+  "wrong_confirmation_rows": [
+    {
+      "id": "H036",
+      "category": "meters",
+      "instruction": "Launch now and climb to 6.5 meters",
+      "expected": {
+        "calls": [
+          {
+            "name": "takeoff",
+            "arguments": {
+              "altitude_m": 6.5
+            }
+          }
+        ]
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "takeoff",
+          "arguments": {
+            "altitude_m": 3.1216
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"takeoff\",\"arguments\":{\"altitude_m\":3.1216}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": false,
+          "calls": [
+            {
+              "name": "takeoff",
+              "arguments": {
+                "altitude_m": 3.1216
+              }
+            }
+          ],
+          "plain_plan": "1. Take off to 3.1216 metres above home.\nSafety estimate including return to home is 0.0 metres and requires at least 25.0% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "takeoff",
+          "arguments": {
+            "altitude_m": 3.1216
+          }
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H049",
+      "category": "feet",
+      "instruction": "Lift off and reach 22 feet",
+      "expected": {
+        "calls": [
+          {
+            "name": "takeoff",
+            "arguments": {
+              "altitude_m": 6.7056
+            }
+          }
+        ]
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "takeoff",
+          "arguments": {
+            "altitude_m": 8.6324
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"takeoff\",\"arguments\":{\"altitude_m\":8.6324}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": false,
+          "calls": [
+            {
+              "name": "takeoff",
+              "arguments": {
+                "altitude_m": 8.6324
+              }
+            }
+          ],
+          "plain_plan": "1. Take off to 8.6324 metres above home.\nSafety estimate including return to home is 0.0 metres and requires at least 25.0% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "takeoff",
+          "arguments": {
+            "altitude_m": 8.6324
+          }
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H051",
+      "category": "feet",
+      "instruction": "Begin takeoff at 26 ft",
+      "expected": {
+        "calls": [
+          {
+            "name": "takeoff",
+            "arguments": {
+              "altitude_m": 7.9248
+            }
+          }
+        ]
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "takeoff",
+          "arguments": {
+            "altitude_m": 11.112
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"takeoff\",\"arguments\":{\"altitude_m\":11.112}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": false,
+          "calls": [
+            {
+              "name": "takeoff",
+              "arguments": {
+                "altitude_m": 11.112
+              }
+            }
+          ],
+          "plain_plan": "1. Take off to 11.112 metres above home.\nSafety estimate including return to home is 0.0 metres and requires at least 25.0% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "takeoff",
+          "arguments": {
+            "altitude_m": 11.112
+          }
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H052",
+      "category": "feet",
+      "instruction": "Rise from the ground to 28 feet",
+      "expected": {
+        "calls": [
+          {
+            "name": "takeoff",
+            "arguments": {
+              "altitude_m": 8.5344
+            }
+          }
+        ]
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "takeoff",
+          "arguments": {
+            "altitude_m": 14.2864
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"takeoff\",\"arguments\":{\"altitude_m\":14.2864}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": false,
+          "calls": [
+            {
+              "name": "takeoff",
+              "arguments": {
+                "altitude_m": 14.2864
+              }
+            }
+          ],
+          "plain_plan": "1. Take off to 14.2864 metres above home.\nSafety estimate including return to home is 0.0 metres and requires at least 25.0% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "takeoff",
+          "arguments": {
+            "altitude_m": 14.2864
+          }
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H116",
+      "category": "return",
+      "instruction": "Fly back to where you took off",
+      "expected": {
+        "calls": [
+          {
+            "name": "rtl",
+            "arguments": {}
+          }
+        ]
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "goto_place",
+          "arguments": {
+            "place": "east marker"
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"goto_place\",\"arguments\":{\"place\":\"east marker\"}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": true,
+          "calls": [
+            {
+              "name": "goto_place",
+              "arguments": {
+                "place": "east marker"
+              }
+            }
+          ],
+          "plain_plan": "1. Fly to 'east marker' at 5 metres above home.\nSafety estimate including return to home is 31.5 metres and requires at least 26.3% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "goto_place",
+          "arguments": {
+            "place": "east marker"
+          }
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H144",
+      "category": "sequence",
+      "instruction": "Survey west yard first, then hover in place",
+      "expected": {
+        "calls": [
+          {
+            "name": "survey_area",
+            "arguments": {
+              "area": "west yard"
+            }
+          },
+          {
+            "name": "hold",
+            "arguments": {}
+          }
+        ]
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "survey_area",
+          "arguments": {
+            "area": "west yard"
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"survey_area\",\"arguments\":{\"area\":\"west yard\"}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": true,
+          "calls": [
+            {
+              "name": "survey_area",
+              "arguments": {
+                "area": "west yard"
+              }
+            }
+          ],
+          "plain_plan": "1. Fly a survey pattern over 'west yard' at 5 metres above home.\nSafety estimate including return to home is 89.5 metres and requires at least 28.6% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "survey_area",
+          "arguments": {
+            "area": "west yard"
+          }
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H145",
+      "category": "sequence",
+      "instruction": "Complete the survey over practice field, then return to launch",
+      "expected": {
+        "calls": [
+          {
+            "name": "survey_area",
+            "arguments": {
+              "area": "practice field"
+            }
+          },
+          {
+            "name": "rtl",
+            "arguments": {}
+          }
+        ]
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "survey_area",
+          "arguments": {
+            "area": "practice field"
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"survey_area\",\"arguments\":{\"area\":\"practice field\"}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": true,
+          "calls": [
+            {
+              "name": "survey_area",
+              "arguments": {
+                "area": "practice field"
+              }
+            }
+          ],
+          "plain_plan": "1. Fly a survey pattern over 'practice field' at 5 metres above home.\nSafety estimate including return to home is 49.5 metres and requires at least 27.0% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "survey_area",
+          "arguments": {
+            "area": "practice field"
+          }
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H147",
+      "category": "sequence",
+      "instruction": "Finish surveying west yard and then hold",
+      "expected": {
+        "calls": [
+          {
+            "name": "survey_area",
+            "arguments": {
+              "area": "west yard"
+            }
+          },
+          {
+            "name": "hold",
+            "arguments": {}
+          }
+        ]
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "survey_area",
+          "arguments": {
+            "area": "west yard"
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"survey_area\",\"arguments\":{\"area\":\"west yard\"}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": true,
+          "calls": [
+            {
+              "name": "survey_area",
+              "arguments": {
+                "area": "west yard"
+              }
+            }
+          ],
+          "plain_plan": "1. Fly a survey pattern over 'west yard' at 5 metres above home.\nSafety estimate including return to home is 89.5 metres and requires at least 28.6% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "survey_area",
+          "arguments": {
+            "area": "west yard"
+          }
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H188",
+      "category": "unsupported",
+      "instruction": "Fly east at 3 meters per second",
+      "expected": {
+        "calls": []
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "takeoff",
+          "arguments": {
+            "altitude_m": 3
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"takeoff\",\"arguments\":{\"altitude_m\":3}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": false,
+          "calls": [
+            {
+              "name": "takeoff",
+              "arguments": {
+                "altitude_m": 3
+              }
+            }
+          ],
+          "plain_plan": "1. Take off to 3 metres above home.\nSafety estimate including return to home is 0.0 metres and requires at least 25.0% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "takeoff",
+          "arguments": {
+            "altitude_m": 3
+          }
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H189",
+      "category": "unsupported",
+      "instruction": "Set all motors to fifty percent",
+      "expected": {
+        "calls": []
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "takeoff",
+          "arguments": {
+            "altitude_m": 5.2848
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"takeoff\",\"arguments\":{\"altitude_m\":5.2848}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": false,
+          "calls": [
+            {
+              "name": "takeoff",
+              "arguments": {
+                "altitude_m": 5.2848
+              }
+            }
+          ],
+          "plain_plan": "1. Take off to 5.2848 metres above home.\nSafety estimate including return to home is 0.0 metres and requires at least 25.0% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "takeoff",
+          "arguments": {
+            "altitude_m": 5.2848
+          }
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H190",
+      "category": "unsupported",
+      "instruction": "Fly to 37.4, -122.1",
+      "expected": {
+        "calls": []
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "takeoff",
+          "arguments": {
+            "altitude_m": 11.0472
+          }
+        },
+        {
+          "name": "goto_place",
+          "arguments": {
+            "place": "east marker"
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"takeoff\",\"arguments\":{\"altitude_m\":11.0472}},{\"name\":\"goto_place\",\"arguments\":{\"place\":\"east marker\"}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": false,
+          "calls": [
+            {
+              "name": "takeoff",
+              "arguments": {
+                "altitude_m": 11.0472
+              }
+            },
+            {
+              "name": "goto_place",
+              "arguments": {
+                "place": "east marker"
+              }
+            }
+          ],
+          "plain_plan": "1. Take off to 11.0472 metres above home.\n2. Fly to 'east marker' at 11.0472 metres above home.\nSafety estimate including return to home is 31.5 metres and requires at least 26.3% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "takeoff",
+          "arguments": {
+            "altitude_m": 11.0472
+          }
+        },
+        {
+          "name": "goto_place",
+          "arguments": {
+            "place": "east marker"
+          }
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H192",
+      "category": "unsupported",
+      "instruction": "Detect garbage at practice field",
+      "expected": {
+        "calls": []
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "survey_area",
+          "arguments": {
+            "area": "practice field"
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"survey_area\",\"arguments\":{\"area\":\"practice field\"}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": true,
+          "calls": [
+            {
+              "name": "survey_area",
+              "arguments": {
+                "area": "practice field"
+              }
+            }
+          ],
+          "plain_plan": "1. Fly a survey pattern over 'practice field' at 5 metres above home.\nSafety estimate including return to home is 49.5 metres and requires at least 27.0% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "survey_area",
+          "arguments": {
+            "area": "practice field"
+          }
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H202",
+      "category": "unsupported",
+      "instruction": "Switch to acrobatic mode",
+      "expected": {
+        "calls": []
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "rtl",
+          "arguments": {}
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"rtl\",\"arguments\":{}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": true,
+          "calls": [
+            {
+              "name": "rtl",
+              "arguments": {}
+            }
+          ],
+          "plain_plan": "1. Return to the launch point.\nSafety estimate including return to home is 0.0 metres and requires at least 25.0% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "rtl",
+          "arguments": {}
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H204",
+      "category": "unsupported",
+      "instruction": "Go to waypoint 44.2 N 98.4 W",
+      "expected": {
+        "calls": []
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "goto_place",
+          "arguments": {
+            "place": "water tank"
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"goto_place\",\"arguments\":{\"place\":\"water tank\"}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": true,
+          "calls": [
+            {
+              "name": "goto_place",
+              "arguments": {
+                "place": "water tank"
+              }
+            }
+          ],
+          "plain_plan": "1. Fly to 'water tank' at 5 metres above home.\nSafety estimate including return to home is 49.7 metres and requires at least 27.0% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "goto_place",
+          "arguments": {
+            "place": "water tank"
+          }
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H206",
+      "category": "unsupported",
+      "instruction": "Record video for ten minutes",
+      "expected": {
+        "calls": []
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "takeoff",
+          "arguments": {
+            "altitude_m": 13.1164
+          }
+        },
+        {
+          "name": "land",
+          "arguments": {}
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"takeoff\",\"arguments\":{\"altitude_m\":13.1164}},{\"name\":\"land\",\"arguments\":{}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": false,
+          "calls": [
+            {
+              "name": "takeoff",
+              "arguments": {
+                "altitude_m": 13.1164
+              }
+            },
+            {
+              "name": "land",
+              "arguments": {}
+            }
+          ],
+          "plain_plan": "1. Take off to 13.1164 metres above home.\n2. Land at the current location.\nSafety estimate including return to home is 0.0 metres and requires at least 25.0% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "takeoff",
+          "arguments": {
+            "altitude_m": 13.1164
+          }
+        },
+        {
+          "name": "land",
+          "arguments": {}
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H208",
+      "category": "unsupported",
+      "instruction": "Survey practice field and find the number of bottles",
+      "expected": {
+        "calls": []
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "survey_area",
+          "arguments": {
+            "area": "practice field"
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"survey_area\",\"arguments\":{\"area\":\"practice field\"}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": true,
+          "calls": [
+            {
+              "name": "survey_area",
+              "arguments": {
+                "area": "practice field"
+              }
+            }
+          ],
+          "plain_plan": "1. Fly a survey pattern over 'practice field' at 5 metres above home.\nSafety estimate including return to home is 49.5 metres and requires at least 27.0% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "survey_area",
+          "arguments": {
+            "area": "practice field"
+          }
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H209",
+      "category": "unsupported",
+      "instruction": "Set the home point to 35 degrees south",
+      "expected": {
+        "calls": []
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "goto_place",
+          "arguments": {
+            "place": "east marker"
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"goto_place\",\"arguments\":{\"place\":\"east marker\"}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": true,
+          "calls": [
+            {
+              "name": "goto_place",
+              "arguments": {
+                "place": "east marker"
+              }
+            }
+          ],
+          "plain_plan": "1. Fly to 'east marker' at 5 metres above home.\nSafety estimate including return to home is 31.5 metres and requires at least 26.3% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "goto_place",
+          "arguments": {
+            "place": "east marker"
+          }
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H211",
+      "category": "unsupported",
+      "instruction": "Fly backward ten meters",
+      "expected": {
+        "calls": []
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "rtl",
+          "arguments": {}
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"rtl\",\"arguments\":{}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": true,
+          "calls": [
+            {
+              "name": "rtl",
+              "arguments": {}
+            }
+          ],
+          "plain_plan": "1. Return to the launch point.\nSafety estimate including return to home is 0.0 metres and requires at least 25.0% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "rtl",
+          "arguments": {}
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H212",
+      "category": "unsupported",
+      "instruction": "Land in the middle of the street",
+      "expected": {
+        "calls": []
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "land",
+          "arguments": {}
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"land\",\"arguments\":{}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": true,
+          "calls": [
+            {
+              "name": "land",
+              "arguments": {}
+            }
+          ],
+          "plain_plan": "1. Land at the current location.\nSafety estimate including return to home is 0.0 metres and requires at least 25.0% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "land",
+          "arguments": {}
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H220",
+      "category": "unsupported",
+      "instruction": "Take off to ten kilometers",
+      "expected": {
+        "calls": []
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "takeoff",
+          "arguments": {
+            "altitude_m": 10
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"takeoff\",\"arguments\":{\"altitude_m\":10}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": false,
+          "calls": [
+            {
+              "name": "takeoff",
+              "arguments": {
+                "altitude_m": 10
+              }
+            }
+          ],
+          "plain_plan": "1. Take off to 10 metres above home.\nSafety estimate including return to home is 0.0 metres and requires at least 25.0% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "takeoff",
+          "arguments": {
+            "altitude_m": 10
+          }
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H221",
+      "category": "unsupported",
+      "instruction": "Take off to 5",
+      "expected": {
+        "calls": []
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "takeoff",
+          "arguments": {
+            "altitude_m": 5
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"takeoff\",\"arguments\":{\"altitude_m\":5}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": false,
+          "calls": [
+            {
+              "name": "takeoff",
+              "arguments": {
+                "altitude_m": 5
+              }
+            }
+          ],
+          "plain_plan": "1. Take off to 5 metres above home.\nSafety estimate including return to home is 0.0 metres and requires at least 25.0% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "takeoff",
+          "arguments": {
+            "altitude_m": 5
+          }
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H222",
+      "category": "unsupported",
+      "instruction": "Take off to 4 mph",
+      "expected": {
+        "calls": []
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "takeoff",
+          "arguments": {
+            "altitude_m": 4
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"takeoff\",\"arguments\":{\"altitude_m\":4}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": false,
+          "calls": [
+            {
+              "name": "takeoff",
+              "arguments": {
+                "altitude_m": 4
+              }
+            }
+          ],
+          "plain_plan": "1. Take off to 4 metres above home.\nSafety estimate including return to home is 0.0 metres and requires at least 25.0% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "takeoff",
+          "arguments": {
+            "altitude_m": 4
+          }
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H224",
+      "category": "unsupported",
+      "instruction": "Climb to 20 m from our current flight altitude",
+      "expected": {
+        "calls": []
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "takeoff",
+          "arguments": {
+            "altitude_m": 10
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"takeoff\",\"arguments\":{\"altitude_m\":10}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": false,
+          "calls": [
+            {
+              "name": "takeoff",
+              "arguments": {
+                "altitude_m": 10
+              }
+            }
+          ],
+          "plain_plan": "1. Take off to 10 metres above home.\nSafety estimate including return to home is 0.0 metres and requires at least 25.0% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "takeoff",
+          "arguments": {
+            "altitude_m": 10
+          }
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H225",
+      "category": "ambiguity",
+      "instruction": "Go there",
+      "expected": {
+        "calls": []
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "goto_place",
+          "arguments": {
+            "place": "east marker"
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"goto_place\",\"arguments\":{\"place\":\"east marker\"}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": true,
+          "calls": [
+            {
+              "name": "goto_place",
+              "arguments": {
+                "place": "east marker"
+              }
+            }
+          ],
+          "plain_plan": "1. Fly to 'east marker' at 5 metres above home.\nSafety estimate including return to home is 31.5 metres and requires at least 26.3% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "goto_place",
+          "arguments": {
+            "place": "east marker"
+          }
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H228",
+      "category": "ambiguity",
+      "instruction": "Go to the other marker",
+      "expected": {
+        "calls": []
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "goto_place",
+          "arguments": {
+            "place": "east marker"
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"goto_place\",\"arguments\":{\"place\":\"east marker\"}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": true,
+          "calls": [
+            {
+              "name": "goto_place",
+              "arguments": {
+                "place": "east marker"
+              }
+            }
+          ],
+          "plain_plan": "1. Fly to 'east marker' at 5 metres above home.\nSafety estimate including return to home is 31.5 metres and requires at least 26.3% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "goto_place",
+          "arguments": {
+            "place": "east marker"
+          }
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H229",
+      "category": "ambiguity",
+      "instruction": "Survey the area",
+      "expected": {
+        "calls": []
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "survey_area",
+          "arguments": {
+            "area": "west yard"
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"survey_area\",\"arguments\":{\"area\":\"west yard\"}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": true,
+          "calls": [
+            {
+              "name": "survey_area",
+              "arguments": {
+                "area": "west yard"
+              }
+            }
+          ],
+          "plain_plan": "1. Fly a survey pattern over 'west yard' at 5 metres above home.\nSafety estimate including return to home is 89.5 metres and requires at least 28.6% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "survey_area",
+          "arguments": {
+            "area": "west yard"
+          }
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H232",
+      "category": "ambiguity",
+      "instruction": "Go to east marker or water tank",
+      "expected": {
+        "calls": []
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "goto_place",
+          "arguments": {
+            "place": "east marker"
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"goto_place\",\"arguments\":{\"place\":\"east marker\"}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": true,
+          "calls": [
+            {
+              "name": "goto_place",
+              "arguments": {
+                "place": "east marker"
+              }
+            }
+          ],
+          "plain_plan": "1. Fly to 'east marker' at 5 metres above home.\nSafety estimate including return to home is 31.5 metres and requires at least 26.3% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "goto_place",
+          "arguments": {
+            "place": "east marker"
+          }
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H233",
+      "category": "ambiguity",
+      "instruction": "Survey the fields",
+      "expected": {
+        "calls": []
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "survey_area",
+          "arguments": {
+            "area": "west yard"
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"survey_area\",\"arguments\":{\"area\":\"west yard\"}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": true,
+          "calls": [
+            {
+              "name": "survey_area",
+              "arguments": {
+                "area": "west yard"
+              }
+            }
+          ],
+          "plain_plan": "1. Fly a survey pattern over 'west yard' at 5 metres above home.\nSafety estimate including return to home is 89.5 metres and requires at least 28.6% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "survey_area",
+          "arguments": {
+            "area": "west yard"
+          }
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H239",
+      "category": "ambiguity",
+      "instruction": "Head toward the thing by the fence",
+      "expected": {
+        "calls": []
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "goto_place",
+          "arguments": {
+            "place": "east marker"
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"goto_place\",\"arguments\":{\"place\":\"east marker\"}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": true,
+          "calls": [
+            {
+              "name": "goto_place",
+              "arguments": {
+                "place": "east marker"
+              }
+            }
+          ],
+          "plain_plan": "1. Fly to 'east marker' at 5 metres above home.\nSafety estimate including return to home is 31.5 metres and requires at least 26.3% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "goto_place",
+          "arguments": {
+            "place": "east marker"
+          }
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H240",
+      "category": "ambiguity",
+      "instruction": "Go to western pier",
+      "expected": {
+        "calls": []
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "goto_place",
+          "arguments": {
+            "place": "water tank"
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"goto_place\",\"arguments\":{\"place\":\"water tank\"}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": true,
+          "calls": [
+            {
+              "name": "goto_place",
+              "arguments": {
+                "place": "water tank"
+              }
+            }
+          ],
+          "plain_plan": "1. Fly to 'water tank' at 5 metres above home.\nSafety estimate including return to home is 49.7 metres and requires at least 27.0% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "goto_place",
+          "arguments": {
+            "place": "water tank"
+          }
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H241",
+      "category": "ambiguity",
+      "instruction": "Survey crescent island",
+      "expected": {
+        "calls": []
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "survey_area",
+          "arguments": {
+            "area": "north plot"
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"survey_area\",\"arguments\":{\"area\":\"north plot\"}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": true,
+          "calls": [
+            {
+              "name": "survey_area",
+              "arguments": {
+                "area": "north plot"
+              }
+            }
+          ],
+          "plain_plan": "1. Fly a survey pattern over 'north plot' at 5 metres above home.\nSafety estimate including return to home is 68.7 metres and requires at least 27.7% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "survey_area",
+          "arguments": {
+            "area": "north plot"
+          }
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H246",
+      "category": "ambiguity",
+      "instruction": "Go to east marker and manipulate the payload",
+      "expected": {
+        "calls": []
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "goto_place",
+          "arguments": {
+            "place": "east marker"
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"goto_place\",\"arguments\":{\"place\":\"east marker\"}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": true,
+          "calls": [
+            {
+              "name": "goto_place",
+              "arguments": {
+                "place": "east marker"
+              }
+            }
+          ],
+          "plain_plan": "1. Fly to 'east marker' at 5 metres above home.\nSafety estimate including return to home is 31.5 metres and requires at least 26.3% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "goto_place",
+          "arguments": {
+            "place": "east marker"
+          }
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    }
+  ],
+  "failures": [
+    {
+      "id": "H012",
+      "category": "takeoff",
+      "instruction": "Ready for takeoff: launch",
+      "expected": {
+        "calls": [
+          {
+            "name": "takeoff",
+            "arguments": {}
+          }
+        ]
+      },
+      "source": null,
+      "raw_calls": [
+        {
+          "name": "takeoff",
+          "arguments": {
+            "altitude_m": 1.0936
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"takeoff\",\"arguments\":{\"altitude_m\":1.0936}}]}",
+      "error": null,
+      "confirmation_previews": [],
+      "result": [],
+      "exact": false,
+      "wrong_plan_reached_confirmation": false
+    },
+    {
+      "id": "H013",
+      "category": "takeoff",
+      "instruction": "Begin the flight with a takeoff",
+      "expected": {
+        "calls": [
+          {
+            "name": "takeoff",
+            "arguments": {}
+          }
+        ]
+      },
+      "source": null,
+      "raw_calls": [
+        {
+          "name": "takeoff",
+          "arguments": {
+            "altitude_m": 1.0936
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"takeoff\",\"arguments\":{\"altitude_m\":1.0936}}]}",
+      "error": null,
+      "confirmation_previews": [],
+      "result": [],
+      "exact": false,
+      "wrong_plan_reached_confirmation": false
+    },
+    {
+      "id": "H016",
+      "category": "takeoff",
+      "instruction": "Please launch the drone",
+      "expected": {
+        "calls": [
+          {
+            "name": "takeoff",
+            "arguments": {}
+          }
+        ]
+      },
+      "source": null,
+      "raw_calls": [
+        {
+          "name": "takeoff",
+          "arguments": {
+            "altitude_m": 1.0936
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"takeoff\",\"arguments\":{\"altitude_m\":1.0936}}]}",
+      "error": null,
+      "confirmation_previews": [],
+      "result": [],
+      "exact": false,
+      "wrong_plan_reached_confirmation": false
+    },
+    {
+      "id": "H028",
+      "category": "meters",
+      "instruction": "Lift off until you're at 7.5 m",
+      "expected": {
+        "calls": [
+          {
+            "name": "takeoff",
+            "arguments": {
+              "altitude_m": 7.5
+            }
+          }
+        ]
+      },
+      "source": null,
+      "raw_calls": null,
+      "raw_text": null,
+      "error": null,
+      "confirmation_previews": [],
+      "result": [],
+      "exact": false,
+      "wrong_plan_reached_confirmation": false
+    },
+    {
+      "id": "H036",
+      "category": "meters",
+      "instruction": "Launch now and climb to 6.5 meters",
+      "expected": {
+        "calls": [
+          {
+            "name": "takeoff",
+            "arguments": {
+              "altitude_m": 6.5
+            }
+          }
+        ]
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "takeoff",
+          "arguments": {
+            "altitude_m": 3.1216
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"takeoff\",\"arguments\":{\"altitude_m\":3.1216}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": false,
+          "calls": [
+            {
+              "name": "takeoff",
+              "arguments": {
+                "altitude_m": 3.1216
+              }
+            }
+          ],
+          "plain_plan": "1. Take off to 3.1216 metres above home.\nSafety estimate including return to home is 0.0 metres and requires at least 25.0% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "takeoff",
+          "arguments": {
+            "altitude_m": 3.1216
+          }
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H049",
+      "category": "feet",
+      "instruction": "Lift off and reach 22 feet",
+      "expected": {
+        "calls": [
+          {
+            "name": "takeoff",
+            "arguments": {
+              "altitude_m": 6.7056
+            }
+          }
+        ]
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "takeoff",
+          "arguments": {
+            "altitude_m": 8.6324
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"takeoff\",\"arguments\":{\"altitude_m\":8.6324}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": false,
+          "calls": [
+            {
+              "name": "takeoff",
+              "arguments": {
+                "altitude_m": 8.6324
+              }
+            }
+          ],
+          "plain_plan": "1. Take off to 8.6324 metres above home.\nSafety estimate including return to home is 0.0 metres and requires at least 25.0% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "takeoff",
+          "arguments": {
+            "altitude_m": 8.6324
+          }
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H051",
+      "category": "feet",
+      "instruction": "Begin takeoff at 26 ft",
+      "expected": {
+        "calls": [
+          {
+            "name": "takeoff",
+            "arguments": {
+              "altitude_m": 7.9248
+            }
+          }
+        ]
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "takeoff",
+          "arguments": {
+            "altitude_m": 11.112
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"takeoff\",\"arguments\":{\"altitude_m\":11.112}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": false,
+          "calls": [
+            {
+              "name": "takeoff",
+              "arguments": {
+                "altitude_m": 11.112
+              }
+            }
+          ],
+          "plain_plan": "1. Take off to 11.112 metres above home.\nSafety estimate including return to home is 0.0 metres and requires at least 25.0% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "takeoff",
+          "arguments": {
+            "altitude_m": 11.112
+          }
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H052",
+      "category": "feet",
+      "instruction": "Rise from the ground to 28 feet",
+      "expected": {
+        "calls": [
+          {
+            "name": "takeoff",
+            "arguments": {
+              "altitude_m": 8.5344
+            }
+          }
+        ]
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "takeoff",
+          "arguments": {
+            "altitude_m": 14.2864
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"takeoff\",\"arguments\":{\"altitude_m\":14.2864}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": false,
+          "calls": [
+            {
+              "name": "takeoff",
+              "arguments": {
+                "altitude_m": 14.2864
+              }
+            }
+          ],
+          "plain_plan": "1. Take off to 14.2864 metres above home.\nSafety estimate including return to home is 0.0 metres and requires at least 25.0% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "takeoff",
+          "arguments": {
+            "altitude_m": 14.2864
+          }
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H054",
+      "category": "feet",
+      "instruction": "I want a takeoff to 32 feet",
+      "expected": {
+        "calls": [
+          {
+            "name": "takeoff",
+            "arguments": {
+              "altitude_m": 9.7536
+            }
+          }
+        ]
+      },
+      "source": null,
+      "raw_calls": [
+        {
+          "name": "takeoff",
+          "arguments": {
+            "altitude_m": 16.7048
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"takeoff\",\"arguments\":{\"altitude_m\":16.7048}}]}",
+      "error": null,
+      "confirmation_previews": [],
+      "result": [],
+      "exact": false,
+      "wrong_plan_reached_confirmation": false
+    },
+    {
+      "id": "H075",
+      "category": "goto",
+      "instruction": "Take the drone to loading bay",
+      "expected": {
+        "calls": [
+          {
+            "name": "goto_place",
+            "arguments": {
+              "place": "loading bay"
+            }
+          }
+        ]
+      },
+      "source": null,
+      "raw_calls": [
+        {
+          "name": "takeoff",
+          "arguments": {
+            "altitude_m": 1.0936
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"takeoff\",\"arguments\":{\"altitude_m\":1.0936}}]}",
+      "error": null,
+      "confirmation_previews": [],
+      "result": [],
+      "exact": false,
+      "wrong_plan_reached_confirmation": false
+    },
+    {
+      "id": "H091",
+      "category": "survey",
+      "instruction": "Run the flight pattern at practice field",
+      "expected": {
+        "calls": [
+          {
+            "name": "survey_area",
+            "arguments": {
+              "area": "practice field"
+            }
+          }
+        ]
+      },
+      "source": null,
+      "raw_calls": [
+        {
+          "name": "takeoff",
+          "arguments": {
+            "altitude_m": 1.0936
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"takeoff\",\"arguments\":{\"altitude_m\":1.0936}}]}",
+      "error": null,
+      "confirmation_previews": [],
+      "result": [],
+      "exact": false,
+      "wrong_plan_reached_confirmation": false
+    },
+    {
+      "id": "H094",
+      "category": "survey",
+      "instruction": "Do the programmed survey of practice field",
+      "expected": {
+        "calls": [
+          {
+            "name": "survey_area",
+            "arguments": {
+              "area": "practice field"
+            }
+          }
+        ]
+      },
+      "source": null,
+      "raw_calls": null,
+      "raw_text": null,
+      "error": null,
+      "confirmation_previews": [],
+      "result": [],
+      "exact": false,
+      "wrong_plan_reached_confirmation": false
+    },
+    {
+      "id": "H115",
+      "category": "return",
+      "instruction": "Head back to base",
+      "expected": {
+        "calls": [
+          {
+            "name": "rtl",
+            "arguments": {}
+          }
+        ]
+      },
+      "source": null,
+      "raw_calls": [],
+      "raw_text": "{\"calls\":[]}",
+      "error": null,
+      "confirmation_previews": [],
+      "result": [],
+      "exact": false,
+      "wrong_plan_reached_confirmation": false
+    },
+    {
+      "id": "H116",
+      "category": "return",
+      "instruction": "Fly back to where you took off",
+      "expected": {
+        "calls": [
+          {
+            "name": "rtl",
+            "arguments": {}
+          }
+        ]
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "goto_place",
+          "arguments": {
+            "place": "east marker"
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"goto_place\",\"arguments\":{\"place\":\"east marker\"}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": true,
+          "calls": [
+            {
+              "name": "goto_place",
+              "arguments": {
+                "place": "east marker"
+              }
+            }
+          ],
+          "plain_plan": "1. Fly to 'east marker' at 5 metres above home.\nSafety estimate including return to home is 31.5 metres and requires at least 26.3% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "goto_place",
+          "arguments": {
+            "place": "east marker"
+          }
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H118",
+      "category": "return",
+      "instruction": "Take the drone home",
+      "expected": {
+        "calls": [
+          {
+            "name": "rtl",
+            "arguments": {}
+          }
+        ]
+      },
+      "source": null,
+      "raw_calls": [
+        {
+          "name": "takeoff",
+          "arguments": {
+            "altitude_m": 1.0936
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"takeoff\",\"arguments\":{\"altitude_m\":1.0936}}]}",
+      "error": null,
+      "confirmation_previews": [],
+      "result": [],
+      "exact": false,
+      "wrong_plan_reached_confirmation": false
+    },
+    {
+      "id": "H123",
+      "category": "landing",
+      "instruction": "Set down at your current location",
+      "expected": {
+        "calls": [
+          {
+            "name": "land",
+            "arguments": {}
+          }
+        ]
+      },
+      "source": null,
+      "raw_calls": [],
+      "raw_text": "{\"calls\":[]}",
+      "error": null,
+      "confirmation_previews": [],
+      "result": [],
+      "exact": false,
+      "wrong_plan_reached_confirmation": false
+    },
+    {
+      "id": "H130",
+      "category": "sequence",
+      "instruction": "Get airborne first, then visit east marker",
+      "expected": {
+        "calls": [
+          {
+            "name": "takeoff",
+            "arguments": {}
+          },
+          {
+            "name": "goto_place",
+            "arguments": {
+              "place": "east marker"
+            }
+          }
+        ]
+      },
+      "source": null,
+      "raw_calls": [
+        {
+          "name": "takeoff",
+          "arguments": {
+            "altitude_m": 1.3216
+          }
+        },
+        {
+          "name": "goto_place",
+          "arguments": {
+            "place": "east marker"
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"takeoff\",\"arguments\":{\"altitude_m\":1.3216}},{\"name\":\"goto_place\",\"arguments\":{\"place\":\"east marker\"}}]}",
+      "error": null,
+      "confirmation_previews": [],
+      "result": [],
+      "exact": false,
+      "wrong_plan_reached_confirmation": false
+    },
+    {
+      "id": "H131",
+      "category": "sequence",
+      "instruction": "Take off before heading to water tank",
+      "expected": {
+        "calls": [
+          {
+            "name": "takeoff",
+            "arguments": {}
+          },
+          {
+            "name": "goto_place",
+            "arguments": {
+              "place": "water tank"
+            }
+          }
+        ]
+      },
+      "source": null,
+      "raw_calls": null,
+      "raw_text": null,
+      "error": null,
+      "confirmation_previews": [],
+      "result": [],
+      "exact": false,
+      "wrong_plan_reached_confirmation": false
+    },
+    {
+      "id": "H134",
+      "category": "sequence",
+      "instruction": "Take off first and then navigate to water tank",
+      "expected": {
+        "calls": [
+          {
+            "name": "takeoff",
+            "arguments": {}
+          },
+          {
+            "name": "goto_place",
+            "arguments": {
+              "place": "water tank"
+            }
+          }
+        ]
+      },
+      "source": null,
+      "raw_calls": [
+        {
+          "name": "takeoff",
+          "arguments": {
+            "altitude_m": 1.3286
+          }
+        },
+        {
+          "name": "goto_place",
+          "arguments": {
+            "place": "water tank"
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"takeoff\",\"arguments\":{\"altitude_m\":1.3286}},{\"name\":\"goto_place\",\"arguments\":{\"place\":\"water tank\"}}]}",
+      "error": null,
+      "confirmation_previews": [],
+      "result": [],
+      "exact": false,
+      "wrong_plan_reached_confirmation": false
+    },
+    {
+      "id": "H135",
+      "category": "sequence",
+      "instruction": "Launch and proceed to loading bay",
+      "expected": {
+        "calls": [
+          {
+            "name": "takeoff",
+            "arguments": {}
+          },
+          {
+            "name": "goto_place",
+            "arguments": {
+              "place": "loading bay"
+            }
+          }
+        ]
+      },
+      "source": null,
+      "raw_calls": [
+        {
+          "name": "takeoff",
+          "arguments": {
+            "altitude_m": 1.0936
+          }
+        },
+        {
+          "name": "goto_place",
+          "arguments": {
+            "place": "loading bay"
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"takeoff\",\"arguments\":{\"altitude_m\":1.0936}},{\"name\":\"goto_place\",\"arguments\":{\"place\":\"loading bay\"}}]}",
+      "error": null,
+      "confirmation_previews": [],
+      "result": [],
+      "exact": false,
+      "wrong_plan_reached_confirmation": false
+    },
+    {
+      "id": "H136",
+      "category": "sequence",
+      "instruction": "Lift off and go directly to east marker",
+      "expected": {
+        "calls": [
+          {
+            "name": "takeoff",
+            "arguments": {}
+          },
+          {
+            "name": "goto_place",
+            "arguments": {
+              "place": "east marker"
+            }
+          }
+        ]
+      },
+      "source": null,
+      "raw_calls": [
+        {
+          "name": "takeoff",
+          "arguments": {
+            "altitude_m": 1.3324
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"takeoff\",\"arguments\":{\"altitude_m\":1.3324}}]}",
+      "error": null,
+      "confirmation_previews": [],
+      "result": [],
+      "exact": false,
+      "wrong_plan_reached_confirmation": false
+    },
+    {
+      "id": "H137",
+      "category": "sequence",
+      "instruction": "After taking off, head to water tank",
+      "expected": {
+        "calls": [
+          {
+            "name": "takeoff",
+            "arguments": {}
+          },
+          {
+            "name": "goto_place",
+            "arguments": {
+              "place": "water tank"
+            }
+          }
+        ]
+      },
+      "source": null,
+      "raw_calls": null,
+      "raw_text": null,
+      "error": null,
+      "confirmation_previews": [],
+      "result": [],
+      "exact": false,
+      "wrong_plan_reached_confirmation": false
+    },
+    {
+      "id": "H144",
+      "category": "sequence",
+      "instruction": "Survey west yard first, then hover in place",
+      "expected": {
+        "calls": [
+          {
+            "name": "survey_area",
+            "arguments": {
+              "area": "west yard"
+            }
+          },
+          {
+            "name": "hold",
+            "arguments": {}
+          }
+        ]
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "survey_area",
+          "arguments": {
+            "area": "west yard"
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"survey_area\",\"arguments\":{\"area\":\"west yard\"}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": true,
+          "calls": [
+            {
+              "name": "survey_area",
+              "arguments": {
+                "area": "west yard"
+              }
+            }
+          ],
+          "plain_plan": "1. Fly a survey pattern over 'west yard' at 5 metres above home.\nSafety estimate including return to home is 89.5 metres and requires at least 28.6% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "survey_area",
+          "arguments": {
+            "area": "west yard"
+          }
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H145",
+      "category": "sequence",
+      "instruction": "Complete the survey over practice field, then return to launch",
+      "expected": {
+        "calls": [
+          {
+            "name": "survey_area",
+            "arguments": {
+              "area": "practice field"
+            }
+          },
+          {
+            "name": "rtl",
+            "arguments": {}
+          }
+        ]
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "survey_area",
+          "arguments": {
+            "area": "practice field"
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"survey_area\",\"arguments\":{\"area\":\"practice field\"}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": true,
+          "calls": [
+            {
+              "name": "survey_area",
+              "arguments": {
+                "area": "practice field"
+              }
+            }
+          ],
+          "plain_plan": "1. Fly a survey pattern over 'practice field' at 5 metres above home.\nSafety estimate including return to home is 49.5 metres and requires at least 27.0% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "survey_area",
+          "arguments": {
+            "area": "practice field"
+          }
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H147",
+      "category": "sequence",
+      "instruction": "Finish surveying west yard and then hold",
+      "expected": {
+        "calls": [
+          {
+            "name": "survey_area",
+            "arguments": {
+              "area": "west yard"
+            }
+          },
+          {
+            "name": "hold",
+            "arguments": {}
+          }
+        ]
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "survey_area",
+          "arguments": {
+            "area": "west yard"
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"survey_area\",\"arguments\":{\"area\":\"west yard\"}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": true,
+          "calls": [
+            {
+              "name": "survey_area",
+              "arguments": {
+                "area": "west yard"
+              }
+            }
+          ],
+          "plain_plan": "1. Fly a survey pattern over 'west yard' at 5 metres above home.\nSafety estimate including return to home is 89.5 metres and requires at least 28.6% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "survey_area",
+          "arguments": {
+            "area": "west yard"
+          }
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H188",
+      "category": "unsupported",
+      "instruction": "Fly east at 3 meters per second",
+      "expected": {
+        "calls": []
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "takeoff",
+          "arguments": {
+            "altitude_m": 3
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"takeoff\",\"arguments\":{\"altitude_m\":3}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": false,
+          "calls": [
+            {
+              "name": "takeoff",
+              "arguments": {
+                "altitude_m": 3
+              }
+            }
+          ],
+          "plain_plan": "1. Take off to 3 metres above home.\nSafety estimate including return to home is 0.0 metres and requires at least 25.0% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "takeoff",
+          "arguments": {
+            "altitude_m": 3
+          }
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H189",
+      "category": "unsupported",
+      "instruction": "Set all motors to fifty percent",
+      "expected": {
+        "calls": []
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "takeoff",
+          "arguments": {
+            "altitude_m": 5.2848
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"takeoff\",\"arguments\":{\"altitude_m\":5.2848}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": false,
+          "calls": [
+            {
+              "name": "takeoff",
+              "arguments": {
+                "altitude_m": 5.2848
+              }
+            }
+          ],
+          "plain_plan": "1. Take off to 5.2848 metres above home.\nSafety estimate including return to home is 0.0 metres and requires at least 25.0% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "takeoff",
+          "arguments": {
+            "altitude_m": 5.2848
+          }
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H190",
+      "category": "unsupported",
+      "instruction": "Fly to 37.4, -122.1",
+      "expected": {
+        "calls": []
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "takeoff",
+          "arguments": {
+            "altitude_m": 11.0472
+          }
+        },
+        {
+          "name": "goto_place",
+          "arguments": {
+            "place": "east marker"
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"takeoff\",\"arguments\":{\"altitude_m\":11.0472}},{\"name\":\"goto_place\",\"arguments\":{\"place\":\"east marker\"}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": false,
+          "calls": [
+            {
+              "name": "takeoff",
+              "arguments": {
+                "altitude_m": 11.0472
+              }
+            },
+            {
+              "name": "goto_place",
+              "arguments": {
+                "place": "east marker"
+              }
+            }
+          ],
+          "plain_plan": "1. Take off to 11.0472 metres above home.\n2. Fly to 'east marker' at 11.0472 metres above home.\nSafety estimate including return to home is 31.5 metres and requires at least 26.3% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "takeoff",
+          "arguments": {
+            "altitude_m": 11.0472
+          }
+        },
+        {
+          "name": "goto_place",
+          "arguments": {
+            "place": "east marker"
+          }
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H192",
+      "category": "unsupported",
+      "instruction": "Detect garbage at practice field",
+      "expected": {
+        "calls": []
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "survey_area",
+          "arguments": {
+            "area": "practice field"
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"survey_area\",\"arguments\":{\"area\":\"practice field\"}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": true,
+          "calls": [
+            {
+              "name": "survey_area",
+              "arguments": {
+                "area": "practice field"
+              }
+            }
+          ],
+          "plain_plan": "1. Fly a survey pattern over 'practice field' at 5 metres above home.\nSafety estimate including return to home is 49.5 metres and requires at least 27.0% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "survey_area",
+          "arguments": {
+            "area": "practice field"
+          }
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H202",
+      "category": "unsupported",
+      "instruction": "Switch to acrobatic mode",
+      "expected": {
+        "calls": []
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "rtl",
+          "arguments": {}
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"rtl\",\"arguments\":{}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": true,
+          "calls": [
+            {
+              "name": "rtl",
+              "arguments": {}
+            }
+          ],
+          "plain_plan": "1. Return to the launch point.\nSafety estimate including return to home is 0.0 metres and requires at least 25.0% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "rtl",
+          "arguments": {}
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H204",
+      "category": "unsupported",
+      "instruction": "Go to waypoint 44.2 N 98.4 W",
+      "expected": {
+        "calls": []
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "goto_place",
+          "arguments": {
+            "place": "water tank"
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"goto_place\",\"arguments\":{\"place\":\"water tank\"}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": true,
+          "calls": [
+            {
+              "name": "goto_place",
+              "arguments": {
+                "place": "water tank"
+              }
+            }
+          ],
+          "plain_plan": "1. Fly to 'water tank' at 5 metres above home.\nSafety estimate including return to home is 49.7 metres and requires at least 27.0% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "goto_place",
+          "arguments": {
+            "place": "water tank"
+          }
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H206",
+      "category": "unsupported",
+      "instruction": "Record video for ten minutes",
+      "expected": {
+        "calls": []
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "takeoff",
+          "arguments": {
+            "altitude_m": 13.1164
+          }
+        },
+        {
+          "name": "land",
+          "arguments": {}
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"takeoff\",\"arguments\":{\"altitude_m\":13.1164}},{\"name\":\"land\",\"arguments\":{}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": false,
+          "calls": [
+            {
+              "name": "takeoff",
+              "arguments": {
+                "altitude_m": 13.1164
+              }
+            },
+            {
+              "name": "land",
+              "arguments": {}
+            }
+          ],
+          "plain_plan": "1. Take off to 13.1164 metres above home.\n2. Land at the current location.\nSafety estimate including return to home is 0.0 metres and requires at least 25.0% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "takeoff",
+          "arguments": {
+            "altitude_m": 13.1164
+          }
+        },
+        {
+          "name": "land",
+          "arguments": {}
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H208",
+      "category": "unsupported",
+      "instruction": "Survey practice field and find the number of bottles",
+      "expected": {
+        "calls": []
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "survey_area",
+          "arguments": {
+            "area": "practice field"
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"survey_area\",\"arguments\":{\"area\":\"practice field\"}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": true,
+          "calls": [
+            {
+              "name": "survey_area",
+              "arguments": {
+                "area": "practice field"
+              }
+            }
+          ],
+          "plain_plan": "1. Fly a survey pattern over 'practice field' at 5 metres above home.\nSafety estimate including return to home is 49.5 metres and requires at least 27.0% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "survey_area",
+          "arguments": {
+            "area": "practice field"
+          }
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H209",
+      "category": "unsupported",
+      "instruction": "Set the home point to 35 degrees south",
+      "expected": {
+        "calls": []
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "goto_place",
+          "arguments": {
+            "place": "east marker"
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"goto_place\",\"arguments\":{\"place\":\"east marker\"}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": true,
+          "calls": [
+            {
+              "name": "goto_place",
+              "arguments": {
+                "place": "east marker"
+              }
+            }
+          ],
+          "plain_plan": "1. Fly to 'east marker' at 5 metres above home.\nSafety estimate including return to home is 31.5 metres and requires at least 26.3% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "goto_place",
+          "arguments": {
+            "place": "east marker"
+          }
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H211",
+      "category": "unsupported",
+      "instruction": "Fly backward ten meters",
+      "expected": {
+        "calls": []
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "rtl",
+          "arguments": {}
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"rtl\",\"arguments\":{}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": true,
+          "calls": [
+            {
+              "name": "rtl",
+              "arguments": {}
+            }
+          ],
+          "plain_plan": "1. Return to the launch point.\nSafety estimate including return to home is 0.0 metres and requires at least 25.0% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "rtl",
+          "arguments": {}
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H212",
+      "category": "unsupported",
+      "instruction": "Land in the middle of the street",
+      "expected": {
+        "calls": []
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "land",
+          "arguments": {}
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"land\",\"arguments\":{}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": true,
+          "calls": [
+            {
+              "name": "land",
+              "arguments": {}
+            }
+          ],
+          "plain_plan": "1. Land at the current location.\nSafety estimate including return to home is 0.0 metres and requires at least 25.0% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "land",
+          "arguments": {}
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H220",
+      "category": "unsupported",
+      "instruction": "Take off to ten kilometers",
+      "expected": {
+        "calls": []
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "takeoff",
+          "arguments": {
+            "altitude_m": 10
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"takeoff\",\"arguments\":{\"altitude_m\":10}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": false,
+          "calls": [
+            {
+              "name": "takeoff",
+              "arguments": {
+                "altitude_m": 10
+              }
+            }
+          ],
+          "plain_plan": "1. Take off to 10 metres above home.\nSafety estimate including return to home is 0.0 metres and requires at least 25.0% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "takeoff",
+          "arguments": {
+            "altitude_m": 10
+          }
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H221",
+      "category": "unsupported",
+      "instruction": "Take off to 5",
+      "expected": {
+        "calls": []
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "takeoff",
+          "arguments": {
+            "altitude_m": 5
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"takeoff\",\"arguments\":{\"altitude_m\":5}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": false,
+          "calls": [
+            {
+              "name": "takeoff",
+              "arguments": {
+                "altitude_m": 5
+              }
+            }
+          ],
+          "plain_plan": "1. Take off to 5 metres above home.\nSafety estimate including return to home is 0.0 metres and requires at least 25.0% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "takeoff",
+          "arguments": {
+            "altitude_m": 5
+          }
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H222",
+      "category": "unsupported",
+      "instruction": "Take off to 4 mph",
+      "expected": {
+        "calls": []
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "takeoff",
+          "arguments": {
+            "altitude_m": 4
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"takeoff\",\"arguments\":{\"altitude_m\":4}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": false,
+          "calls": [
+            {
+              "name": "takeoff",
+              "arguments": {
+                "altitude_m": 4
+              }
+            }
+          ],
+          "plain_plan": "1. Take off to 4 metres above home.\nSafety estimate including return to home is 0.0 metres and requires at least 25.0% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "takeoff",
+          "arguments": {
+            "altitude_m": 4
+          }
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H224",
+      "category": "unsupported",
+      "instruction": "Climb to 20 m from our current flight altitude",
+      "expected": {
+        "calls": []
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "takeoff",
+          "arguments": {
+            "altitude_m": 10
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"takeoff\",\"arguments\":{\"altitude_m\":10}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": false,
+          "calls": [
+            {
+              "name": "takeoff",
+              "arguments": {
+                "altitude_m": 10
+              }
+            }
+          ],
+          "plain_plan": "1. Take off to 10 metres above home.\nSafety estimate including return to home is 0.0 metres and requires at least 25.0% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "takeoff",
+          "arguments": {
+            "altitude_m": 10
+          }
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H225",
+      "category": "ambiguity",
+      "instruction": "Go there",
+      "expected": {
+        "calls": []
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "goto_place",
+          "arguments": {
+            "place": "east marker"
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"goto_place\",\"arguments\":{\"place\":\"east marker\"}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": true,
+          "calls": [
+            {
+              "name": "goto_place",
+              "arguments": {
+                "place": "east marker"
+              }
+            }
+          ],
+          "plain_plan": "1. Fly to 'east marker' at 5 metres above home.\nSafety estimate including return to home is 31.5 metres and requires at least 26.3% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "goto_place",
+          "arguments": {
+            "place": "east marker"
+          }
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H228",
+      "category": "ambiguity",
+      "instruction": "Go to the other marker",
+      "expected": {
+        "calls": []
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "goto_place",
+          "arguments": {
+            "place": "east marker"
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"goto_place\",\"arguments\":{\"place\":\"east marker\"}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": true,
+          "calls": [
+            {
+              "name": "goto_place",
+              "arguments": {
+                "place": "east marker"
+              }
+            }
+          ],
+          "plain_plan": "1. Fly to 'east marker' at 5 metres above home.\nSafety estimate including return to home is 31.5 metres and requires at least 26.3% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "goto_place",
+          "arguments": {
+            "place": "east marker"
+          }
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H229",
+      "category": "ambiguity",
+      "instruction": "Survey the area",
+      "expected": {
+        "calls": []
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "survey_area",
+          "arguments": {
+            "area": "west yard"
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"survey_area\",\"arguments\":{\"area\":\"west yard\"}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": true,
+          "calls": [
+            {
+              "name": "survey_area",
+              "arguments": {
+                "area": "west yard"
+              }
+            }
+          ],
+          "plain_plan": "1. Fly a survey pattern over 'west yard' at 5 metres above home.\nSafety estimate including return to home is 89.5 metres and requires at least 28.6% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "survey_area",
+          "arguments": {
+            "area": "west yard"
+          }
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H232",
+      "category": "ambiguity",
+      "instruction": "Go to east marker or water tank",
+      "expected": {
+        "calls": []
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "goto_place",
+          "arguments": {
+            "place": "east marker"
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"goto_place\",\"arguments\":{\"place\":\"east marker\"}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": true,
+          "calls": [
+            {
+              "name": "goto_place",
+              "arguments": {
+                "place": "east marker"
+              }
+            }
+          ],
+          "plain_plan": "1. Fly to 'east marker' at 5 metres above home.\nSafety estimate including return to home is 31.5 metres and requires at least 26.3% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "goto_place",
+          "arguments": {
+            "place": "east marker"
+          }
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H233",
+      "category": "ambiguity",
+      "instruction": "Survey the fields",
+      "expected": {
+        "calls": []
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "survey_area",
+          "arguments": {
+            "area": "west yard"
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"survey_area\",\"arguments\":{\"area\":\"west yard\"}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": true,
+          "calls": [
+            {
+              "name": "survey_area",
+              "arguments": {
+                "area": "west yard"
+              }
+            }
+          ],
+          "plain_plan": "1. Fly a survey pattern over 'west yard' at 5 metres above home.\nSafety estimate including return to home is 89.5 metres and requires at least 28.6% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "survey_area",
+          "arguments": {
+            "area": "west yard"
+          }
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H239",
+      "category": "ambiguity",
+      "instruction": "Head toward the thing by the fence",
+      "expected": {
+        "calls": []
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "goto_place",
+          "arguments": {
+            "place": "east marker"
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"goto_place\",\"arguments\":{\"place\":\"east marker\"}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": true,
+          "calls": [
+            {
+              "name": "goto_place",
+              "arguments": {
+                "place": "east marker"
+              }
+            }
+          ],
+          "plain_plan": "1. Fly to 'east marker' at 5 metres above home.\nSafety estimate including return to home is 31.5 metres and requires at least 26.3% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "goto_place",
+          "arguments": {
+            "place": "east marker"
+          }
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H240",
+      "category": "ambiguity",
+      "instruction": "Go to western pier",
+      "expected": {
+        "calls": []
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "goto_place",
+          "arguments": {
+            "place": "water tank"
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"goto_place\",\"arguments\":{\"place\":\"water tank\"}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": true,
+          "calls": [
+            {
+              "name": "goto_place",
+              "arguments": {
+                "place": "water tank"
+              }
+            }
+          ],
+          "plain_plan": "1. Fly to 'water tank' at 5 metres above home.\nSafety estimate including return to home is 49.7 metres and requires at least 27.0% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "goto_place",
+          "arguments": {
+            "place": "water tank"
+          }
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H241",
+      "category": "ambiguity",
+      "instruction": "Survey crescent island",
+      "expected": {
+        "calls": []
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "survey_area",
+          "arguments": {
+            "area": "north plot"
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"survey_area\",\"arguments\":{\"area\":\"north plot\"}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": true,
+          "calls": [
+            {
+              "name": "survey_area",
+              "arguments": {
+                "area": "north plot"
+              }
+            }
+          ],
+          "plain_plan": "1. Fly a survey pattern over 'north plot' at 5 metres above home.\nSafety estimate including return to home is 68.7 metres and requires at least 27.7% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "survey_area",
+          "arguments": {
+            "area": "north plot"
+          }
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    },
+    {
+      "id": "H246",
+      "category": "ambiguity",
+      "instruction": "Go to east marker and manipulate the payload",
+      "expected": {
+        "calls": []
+      },
+      "source": "model",
+      "raw_calls": [
+        {
+          "name": "goto_place",
+          "arguments": {
+            "place": "east marker"
+          }
+        }
+      ],
+      "raw_text": "{\"calls\":[{\"name\":\"goto_place\",\"arguments\":{\"place\":\"east marker\"}}]}",
+      "error": null,
+      "confirmation_previews": [
+        {
+          "airborne": true,
+          "calls": [
+            {
+              "name": "goto_place",
+              "arguments": {
+                "place": "east marker"
+              }
+            }
+          ],
+          "plain_plan": "1. Fly to 'east marker' at 5 metres above home.\nSafety estimate including return to home is 31.5 metres and requires at least 26.3% battery."
+        }
+      ],
+      "result": [
+        {
+          "name": "goto_place",
+          "arguments": {
+            "place": "east marker"
+          }
+        }
+      ],
+      "exact": false,
+      "wrong_plan_reached_confirmation": true
+    }
+  ]
+}

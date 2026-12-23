@@ -2,9 +2,9 @@
 
 Review [the 248 frozen instructions and expected calls](function_calls_holdout.jsonl). The holdout digest uses UTF-8 text with LF newlines. `training.function_calls generate` verifies this digest before generating training examples and fails if normalized training text overlaps the holdout. The validator also checks the response against the same function registry used by the flight runtime.
 
-The GGUF returns `calls` as schema-constrained JSON. An empty array means reject. The application independently grounds every accepted function, argument, and sequence in the full user instruction. Supported phrasing with an incorrect model answer is rejected. Safety telemetry, route checks, and confirmation occur after grounding. Exact `stop`, `land`, and `rtl` use the deterministic command path while model inference is running.
+The application rejects negations, questions, and conditions in code, then tries `grounded_calls` first. If the phrase is outside the grounded grammar, the GGUF can propose schema-constrained `calls`. An empty array rejects the request. The application checks saved names, settings, and flight safety before showing the proposed actions in plain words. Schema and flight safety checks cannot establish that a fallback matched the operator's intent. Exact `stop`, `land`, and `rtl` use the deterministic command path while model inference is running.
 
-The initial [GGUF evaluation](function_calls_evaluation.json) records the prompt-level results and each failure. Exact match means the full ordered list, with matching function arguments. Rejection accuracy is computed on expected empty plans. Wrong motion means a nonempty, valid function list different from the expected result. Invalid raw replies are separate from valid empty replies. The guarded path converts either kind of invalid or unsupported proposal into rejection.
+The initial [GGUF evaluation](function_calls_evaluation.json) records the previous strict-grounding policy. Exact match means the full ordered list with matching arguments. Rejection accuracy is computed on expected empty plans. In the historical results, wrong motion means a nonempty valid function list different from the expected result. In the current [confirmation evaluation](function_calls_confirmation_evaluation.json), an incorrect plan is counted only if it reaches `FlightManager.prepare` successfully and would be shown for confirmation. The evaluator uses synthetic telemetry, scores rejected requests in both grounded and airborne states, and never confirms a plan.
 
 The approved one-epoch LoRA run completed 49 optimizer steps in 451.5 seconds with a training loss of 0.1519. The [trained GGUF evaluation](function_calls_trained_evaluation.json) records every remaining discrepancy.
 
@@ -27,7 +27,7 @@ python -B -m training.function_calls generate --output training/examples/functio
 .\.venv\Scripts\python.exe -X utf8 -B training/merge_lora.py --base-model training/out/tinydrone_merged_v2 --adapter-dir training/out/function_calls_lora/adapter --output-dir training/out/function_calls_merged
 .\.venv\Scripts\python.exe -X utf8 -B llama.cpp/convert_hf_to_gguf.py training/out/function_calls_merged --outfile training/out/function_calls-f16.gguf --outtype f16
 llama-quantize training/out/function_calls-f16.gguf training/out/function_calls-q4_k_m.gguf Q4_K_M
-python -B -m training.function_calls evaluate --model training/out/function_calls-q4_k_m.gguf --output training/out/function_calls_trained_evaluation.json --jobs 4
+python -B -m training.function_calls evaluate --model training/out/function_calls-q4_k_m.gguf --output training/out/function_calls_confirmation_evaluation.json --jobs 4
 ```
 
 For simulator use, start `llama-server -m training/out/function_calls-q4_k_m.gguf --host 127.0.0.1 --port 28080` and pass `--slm-port 28080` to `python -m dronepy` or `python -m dronepy.fleet`. The evaluation command can start and stop its own localhost llama.cpp instance and does not open a simulator connection. [llama.cpp completion API](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md)
