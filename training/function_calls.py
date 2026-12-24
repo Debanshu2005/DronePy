@@ -131,7 +131,7 @@ def evaluate_case(planner, case, *, allow_unparsed_non_takeoff=False):
     instruction = case["instruction"]
     expected = case["expected"]["calls"]
     direct = DIRECT_COMMANDS.get(instruction.strip().casefold())
-    raw_text, error, source = None, None, None
+    raw_text, error, source, rejection = None, None, None, None
     raw, previews, executed_direct = None, [], None
 
     def propose(text, *, non_takeoff=False):
@@ -151,15 +151,15 @@ def evaluate_case(planner, case, *, allow_unparsed_non_takeoff=False):
             calls, source = planner.select(instruction, propose=propose if planner.completion is not None else None,
                                            allow_unparsed_non_takeoff=allow_unparsed_non_takeoff)
             previews = preview_calls(calls, expected, planner)
-        except FlightRejected:
-            pass
+        except FlightRejected as exc:
+            rejection = str(exc)
         if raw_text is not None:
             try:
                 raw = calls_json(decode_response(raw_text))["calls"]
             except FlightRejected:
                 pass
     result = executed_direct if executed_direct is not None else (previews[0]["calls"] if previews else [])
-    return {**case, "source": source, "raw_calls": raw, "raw_text": raw_text, "error": error,
+    return {**case, "source": source, "raw_calls": raw, "raw_text": raw_text, "error": error, "rejection": rejection,
             "confirmation_previews": previews, "result": result, "exact": result == expected and error is None,
             "wrong_plan_reached_confirmation": any(preview["calls"] != expected for preview in previews)}
 
@@ -190,6 +190,22 @@ def summarize(rows):
             "wrong_plans_reaching_confirmation": len(wrong), "wrong_confirmation_rows": wrong,
             "model_responses": sum(row["raw_text"] is not None for row in rows),
             "failures": [row for row in rows if not row["exact"]]}
+
+
+def evaluate_perfect_model(output):
+    cases, digest, options = labeled_cases(development=True)
+    rows = []
+    for case in cases:
+        # The proposed wire plan cannot include the takeoff already resolved by rules.
+        calls = [call for call in case["model_expected"]["calls"] if call["name"] != "takeoff"]
+        planner = FunctionPlanner(lambda *_: json.dumps({"calls": calls}), **options)
+        rows.append(evaluate_case(planner, case, allow_unparsed_non_takeoff=True))
+    report = {"dataset": "development", "model": "expected non-takeoff calls", "holdout_sha256": digest, **summarize(rows)}
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps({key: value for key, value in report.items() if not isinstance(value, list)}, indent=2))
+    if report["supported_exact_matches"] * 10 < report["supported_cases"] * 9:
+        raise SystemExit("Development perfect-model ceiling is below 90%")
 
 
 def evaluate(port, output, jobs, model=None, *, reviewed=False, development=False):
@@ -236,7 +252,9 @@ def evaluate(port, output, jobs, model=None, *, reviewed=False, development=Fals
         report = {"holdout_sha256": digest, "dataset": dataset, "model": model.name if model else "local endpoint"}
         if compare_modes:
             rules = FunctionPlanner(None, **options)
-            report.update(with_model=with_model, without_model=summarize([evaluate_case(rules, case) for case in cases]))
+            report.update(with_model=with_model, without_model=summarize([
+                evaluate_case(rules, case, allow_unparsed_non_takeoff=True) for case in cases
+            ]))
         else:
             report.update(with_model)
         output.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -265,12 +283,17 @@ def main():
     evaluation.add_argument("--model", type=Path)
     evaluation.add_argument("--port", type=int, default=28080)
     evaluation.add_argument("--jobs", type=int, default=4)
+    evaluation.add_argument("--perfect-model", action="store_true", help="Use the development labels as model outputs")
     split = evaluation.add_mutually_exclusive_group()
     split.add_argument("--reviewed", action="store_true", help="Compare both planner modes on the 300 seen cases")
     split.add_argument("--development", action="store_true", help="Compare both planner modes on the 72 development cases")
     args = parser.parse_args()
     if args.mode == "generate":
         generate_training(args.output)
+    elif args.perfect_model:
+        if not args.development or args.model:
+            parser.error("--perfect-model requires --development and no --model")
+        evaluate_perfect_model(args.output)
     else:
         evaluate(args.port, args.output, args.jobs, args.model, reviewed=args.reviewed, development=args.development)
 

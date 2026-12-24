@@ -75,21 +75,39 @@ _WAIT_FOR_CUE = re.compile(
     r"|\b(?:on|at|for|pending)\s+(?:(?:the|my|your|our|a|an|next|first|second)\s+)*"
     r"(?:go[- ]ahead|green light|clearance|signal|command|word|whistle|bell|permission|authorization)\b"
 )
-_LOW_LEVEL_CONTROL = re.compile(r"\b(?:motors?|rotors?|propellers?|actuators?|throttle|rpm|pwm|escs?)\b")
+_LOW_LEVEL_CONTROL = re.compile(r"\b(?:motors?|rotors?|propellers?|actuators?|throttle|rpm|pwm|escs?|yaw|pitch|roll|"
+                                r"airspeed|velocity|latitude|longitude|coordinates?|acro|geofence)\b")
 _MODEL_SEPARATOR = re.compile(
-    r"\s*[,;]\s*(?:(?:and\s+)?(?:then|next|finally)\s+|and\s+)?"
-    r"|\s+(?:and(?:\s+(?:then|next|finally))?|then|followed by)\s+|\.\s+"
+    r"\s*[,;]\s*(?:(?:and\s+)?(?:then|next|finally)\s+|and\s+)?|[.!]\s+"
+    r"|\s+(?:and(?:\s+(?:then|next|finally))?(?!\s+(?:climb to|reach)\b)|then|subsequently|followed by|as you|or)\s+"
 )
-_MODEL_GOTO = (rf"(?:{_GOTO}|make (?:a|the) flight to|bring (?:the (?:drone|aircraft)|it) to|"
-               r"i (?:want|need) (?:the (?:drone|aircraft)|it) to end up at)")
-_MODEL_SURVEY = (rf"(?:{_SURVEY}|(?:begin|start|commence|conduct|run|perform|fly) (?:a|the) "
-                 r"(?:(?:saved|stored|planned) )?survey (?:at|over|of|for))")
 _LAUNCH_LOCATION = re.compile(r"\b(?:launch|take[ -]?off) (?:point|pad|position|site|spot|location)\b"
                               r"|\b(?:return[- ]to[- ]|back to (?:the )?)launch\b")
 _TAKEOFF_OR_ALTITUDE = re.compile(
     r"\b(?:take[ -]?off|tak(?:ing|e|es|en) off|took off|launch(?:ing|ed)?|lift[ -]?off|lifting off|"
-    r"airborne|climb(?:ing)?|ascend(?:ing)?|rise|altitude|height)\b|\b" + _ALTITUDE + r"\b"
+    r"airborne|(?:get|put) .+ in the air|climb(?:ing)?|ascend(?:ing)?|descend(?:ing)?|rise|altitude|height|"
+    r"go (?:up|down))\b|\b" + _ALTITUDE + r"\b"
 )
+_RULE_TAKEOFF = r"(?:take[ -]?off|launch(?: (?:this|the) (?:aircraft|drone))?|lift[ -]?off|get airborne|take flight)"
+_TAKEOFF_START = r"(?:(?:begin|start|initiate|execute|perform) (?:a |the )?|go ahead with (?:a |the )?)?"
+_UNSUPPORTED_ACTION = re.compile(
+    r"\b(?:photograph|photos?|pictures?|films?|film(?:ing)?|video|record(?:ing)?|capture|scan codes?|count|read|"
+    r"identify|track|follow me|chase|release|drop|deliver|pick up|collect|spray|grab|open|close|unlock|"
+    r"transmit|send (?:a |the )?(?:message|report)|upload|write|report|measure|inspect|map|orbit|circle|spin|turn|"
+    r"rotate|switch|disable|enable|arm|disarm|override|speed|thermal|zoom|stream)\b"
+)
+_ACTION_SIGNALS = {
+    "survey_area": re.compile(r"\b(?:survey(?:ing)?|sweep|transects?)\b"),
+    "hold": re.compile(r"\b(?:hover(?:ing)?|hold(?:ing)?|stay|remain|keep (?:still|position)|freeze)\b"),
+    "rtl": re.compile(r"\b(?:rtl|return[- ]to[- ]launch|return (?:home|to)|(?:return|head|come|go|fly) back|come home|go home)\b"),
+    "land": re.compile(r"\b(?:land(?:ing)?|touch(?:ing)? down|touchdown|set down)\b"),
+}
+_NAVIGATION_SIGNAL = re.compile(r"\b(?:fly|flight|go|bring|navigate|head|reach|proceed|destination|reposition|"
+                                r"move|visit|course|travel|return|come|make for|end up|send|take (?:me|it|the aircraft|the drone))\b")
+_LOCAL_LANDING = re.compile(r"\b(?:at|on|near|beside|by|over)\b(?!\s+(?:(?:your|the) )?current (?:position|location)\b)")
+_HOME_LOCATION = re.compile(r"\b(?:rtl|home|base|launch(?: (?:point|site|pad|position))?|"
+                            r"take[ -]?off (?:point|site|pad|position)|start(?:ing)? (?:point|location)|"
+                            r"where (?:you|it) (?:started|took off))(?:\s+(?:now|please))?\s*$")
 
 
 def screen_instruction(instruction):
@@ -106,36 +124,37 @@ def screen_instruction(instruction):
         raise FlightRejected("Conditional or scheduled flight instructions are rejected")
 
 
+def _label_matches(text, labels):
+    names = sorted({label.casefold() for label in labels}, key=lambda label: (-len(label), label))
+    if not names:
+        return ()
+    return tuple(re.finditer(r"(?<!\w)(?:" + "|".join(map(re.escape, names)) + r")(?!\w)", text))
+
+
 def _model_segments(text, labels):
     # A connector inside a saved name is part of the name, not a new action.
-    names = sorted({label.casefold() for label in labels}, key=lambda label: (-len(label), label))
-    name_pattern = r"(?<!\w)(?:" + "|".join(map(re.escape, names)) + r")(?!\w)"
-    name_spans = [match.span() for match in re.finditer(name_pattern, text)] if names else []
+    name_spans = [match.span() for match in _label_matches(text, labels)]
     offset = 0
     for match in _MODEL_SEPARATOR.finditer(text):
         if any(start < match.end() and end > match.start() for start, end in name_spans):
             continue
-        yield text[offset:match.start()]
+        if match[0].strip() in {"or", "as you"}:
+            raise FlightRejected("Alternative and simultaneous actions are unsupported")
+        yield text[offset:match.start()].strip()
         offset = match.end()
-    yield text[offset:]
+    yield text[offset:].strip()
 
 
-def grounded_calls(instruction, places, areas, *, aliases=None, paraphrases=False, model_coverage=False):
+def grounded_calls(instruction, places, areas, *, aliases=None, paraphrases=False):
     """Accept the subset that can be independently tied to complete user phrases."""
     source = instruction.strip().casefold().replace("’", "'")
     if not source or len(source) > 1000 or "?" in source:
         return ()
     aliases = aliases or {}
-    source = source.rstrip(".!")
-    if model_coverage:
-        labels = (*places, *areas, *aliases.get("places", {}), *aliases.get("areas", {}))
-        segments = tuple(_model_segments(source, labels))
-    else:
-        segments = _SEQUENCE.split(source)
+    segments = _SEQUENCE.split(source.rstrip(".!"))
     if not 1 <= len(segments) <= 8:
         return ()
     result = []
-    goto, survey = (_MODEL_GOTO, _MODEL_SURVEY) if model_coverage else (_GOTO, _SURVEY)
     for segment in segments:
         text = re.sub(r"^(?:please |i want you to |i need you to )", "", segment.strip())
         if re.fullmatch(_TAKEOFF + r"(?: now)?", text):
@@ -146,12 +165,12 @@ def grounded_calls(instruction, places, areas, *, aliases=None, paraphrases=Fals
             if not 2 <= value <= 120:
                 raise FlightRejected("Requested takeoff altitude is outside supported limits")
             result.append(FunctionCall("takeoff", round(value, 4)))
-        elif match := re.fullmatch(goto + r" (.+)", text):
+        elif match := re.fullmatch(_GOTO + r" (.+)", text):
             name = _saved_name(match[1], places, aliases.get("places", {}))
             if name is None:
                 return ()
             result.append(FunctionCall("goto_place", name))
-        elif match := re.fullmatch(survey + r" (.+)", text):
+        elif match := re.fullmatch(_SURVEY + r" (.+)", text):
             name = _saved_name(match[1], areas, aliases.get("areas", {}))
             if name is None:
                 return ()
@@ -183,6 +202,21 @@ def _saved_name(text, names, aliases):
     labels = [(name, name) for name in names] + list(aliases.items())
     matches = {name for label, name in labels if name in names and text in (label.casefold(), f"the {label.casefold()}")}
     return next(iter(matches)) if len(matches) == 1 else None
+
+
+def _takeoff_rule(clause):
+    text = re.sub(r"^(?:please |i (?:need|want) you to )", "", clause)
+    verb = _TAKEOFF_START + _RULE_TAKEOFF + r"(?: now)?"
+    if (re.fullmatch(verb, text) or
+            re.fullmatch(r"(?:start|begin) (?:the )?(?:aircraft's |drone's )?takeoff sequence|"
+                         r"get (?:this|the) (?:aircraft|drone) in the air", text)):
+        return FunctionCall("takeoff")
+    match = re.fullmatch(verb + r"\s*(?:to(?: exactly| an altitude of)? |at |and (?:climb to|reach) )" + _ALTITUDE
+                         + r"(?: above (?:home|the launch point))?", text)
+    if match:
+        value = float(match[1]) * (0.3048 if match[2] in {"ft", "feet", "foot"} else 1)
+        return FunctionCall("takeoff", round(value, 4))
+    return None
 
 
 class LlamaServerCompletion:
@@ -245,10 +279,10 @@ class FunctionPlanner:
         calls = grounded_calls(instruction, self.places, self.areas, aliases=self.aliases)
         if calls:
             return self.validate(calls), "grounded"
+        if allow_unparsed_non_takeoff:
+            return self._select_with_fallback(instruction, propose or (self.propose if self.completion is not None else None))
         requested = grounded_calls(instruction, self.places, self.areas, aliases=self.aliases, paraphrases=True)
         if not requested:
-            if allow_unparsed_non_takeoff and (self.completion is not None or propose is not None):
-                return self._select_unparsed_non_takeoff(instruction, propose or self.propose), "model"
             raise FlightRejected("Some wording is unsupported or an altitude is ambiguous. Restate the complete request.")
         requested = self.validate(requested)
         if self.completion is None and propose is None:
@@ -261,22 +295,70 @@ class FunctionPlanner:
             raise FlightRejected("Model proposal does not cover the complete instruction")
         return requested, "model"
 
-    def _select_unparsed_non_takeoff(self, instruction, propose):
-        text = instruction.strip().casefold()
-        if _TAKEOFF_OR_ALTITUDE.search(_LAUNCH_LOCATION.sub("", text)):
-            raise FlightRejected("Takeoff and altitude require a complete instruction the rules can parse")
-        requested = grounded_calls(instruction, self.places, self.areas, aliases=self.aliases, paraphrases=True,
-                                   model_coverage=True)
-        if not requested:
-            raise FlightRejected("Every part of the instruction must map to one supported call with saved destinations")
-        proposal = self.validate(decode_response(propose(instruction, non_takeoff=True)))
+    def _select_with_fallback(self, instruction, propose):
+        labels = {}
+        for group, names, function in (("places", self.places, "goto_place"), ("areas", self.areas, "survey_area")):
+            for label, name in (*zip(names, names), *self.aliases.get(group, {}).items()):
+                if name in names:
+                    labels.setdefault(label.casefold(), set()).add((function, name))
+
+        text = instruction.strip().casefold().replace("’", "'").rstrip(".! ")
+        clauses = list(_model_segments(text, labels))
+        if not 1 <= len(clauses) <= 8 or not all(clauses):
+            raise FlightRejected("Expected one to eight complete flight clauses")
+        takeoff = _takeoff_rule(clauses[0])
+        prefix = self.validate((takeoff,)) if takeoff else ()
+        if takeoff:
+            clauses = clauses[1:]
+            if not clauses:
+                return prefix, "grounded"
+        tail = "; then ".join(clauses) if takeoff else instruction
+        if takeoff or propose is None:
+            grounded = grounded_calls(tail, self.places, self.areas, aliases=self.aliases, paraphrases=propose is None)
+            if grounded and all(call.name != "takeoff" for call in grounded):
+                return prefix + self.validate(grounded), "grounded"
+            if propose is None:
+                raise FlightRejected("Some wording is unsupported. Restate the complete request.")
+
+        evidence = []
+        for clause in clauses:
+            mentions = _label_matches(clause, labels)
+            words = self._without_labels(clause, mentions)
+            if _TAKEOFF_OR_ALTITUDE.search(_LAUNCH_LOCATION.sub("", words)):
+                raise FlightRejected("Takeoff and altitude require an explicit rule-parsed first action")
+            if _UNSUPPORTED_ACTION.search(words) or re.search(r"\d", words):
+                raise FlightRejected("Every part must be supported. An extra action or numeric control is unsupported")
+            if len(mentions) > 1 or (mentions and len(labels[mentions[0][0]]) != 1):
+                raise FlightRejected("Every named clause needs one unambiguous saved destination")
+            if not mentions and not any(pattern.search(words) for name, pattern in _ACTION_SIGNALS.items()
+                                        if name != "survey_area"):
+                raise FlightRejected("Every part must contain a supported action and saved destinations where required")
+            if _LOCAL_LANDING.search(words) and any(_ACTION_SIGNALS[name].search(words) for name in ("land", "hold")):
+                raise FlightRejected("Every part must be supported. Landing and hold apply at the current position")
+            evidence.append((words, labels[mentions[0][0]] if mentions else ()))
+
+        proposal = self.validate(decode_response(propose(tail, non_takeoff=True)))
         if any(call.name == "takeoff" for call in proposal):
             raise FlightRejected("The model cannot propose an unparsed takeoff")
-        if len(proposal) != len(requested):
+        if len(proposal) != len(evidence):
             raise FlightRejected("Model proposal does not cover every explicit step")
-        if proposal != requested:
-            raise FlightRejected("Model proposal changes a recognized step or saved destination")
-        return requested
+        for index, (call, (words, destinations)) in enumerate(zip(proposal, evidence)):
+            pattern = _ACTION_SIGNALS.get(call.name, _NAVIGATION_SIGNAL)
+            competing = any(other.search(words) for name, other in _ACTION_SIGNALS.items() if name != call.name)
+            named = call.name in {"goto_place", "survey_area"}
+            if (not pattern.search(words) or competing or named != bool(destinations)
+                    or (named and (call.name, call.argument) not in destinations)
+                    or (call.name == "rtl" and not _HOME_LOCATION.search(words))):
+                raise FlightRejected("Model proposal changes a recognized step or saved destination")
+            if call.name in {"hold", "rtl", "land"} and index != len(proposal) - 1:
+                raise FlightRejected("Hold, return and landing must be the last step")
+        return prefix + proposal, "model"
+
+    @staticmethod
+    def _without_labels(text, mentions):
+        for match in reversed(mentions):
+            text = text[:match.start()] + " " + text[match.end():]
+        return text
 
     def __call__(self, instruction):
         calls, _ = self.select(instruction)

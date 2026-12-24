@@ -1,0 +1,41 @@
+{
+  "places": [
+    "opal landing",
+    "granary steps",
+    "windmill alcove",
+    "harbor bollard",
+    "birch turnstile",
+    "copper observatory"
+  ],
+  "areas": [
+    "salicornia beds",
+    "flax enclosure",
+    "moraine terrace",
+    "juniper commons",
+    "sedge allotment",
+    "basalt orchard"
+  ],
+  "aliases": {
+    "places": {
+      "gem pad": "opal landing",
+      "the steps": "granary steps",
+      "mill nook": "windmill alcove",
+      "quayside post": "harbor bollard",
+      "birch gate": "birch turnstile",
+      "copper dome": "copper observatory"
+    },
+    "areas": {
+      "salt beds": "salicornia beds",
+      "flax pens": "flax enclosure",
+      "glacial shelf": "moraine terrace",
+      "the commons": "juniper commons",
+      "sedge patch": "sedge allotment",
+      "lava orchard": "basalt orchard"
+    }
+  },
+  "fixture": {
+    "default_altitude_m": 5,
+    "max_altitude_m": 15,
+    "position": "Disarmed for takeoff and airborne for non-takeoff plans. Unsupported requests should be checked in both states."
+  }
+}
