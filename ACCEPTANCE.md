@@ -8,6 +8,8 @@ The configurable backend regression suite reported `Ran 127 tests in 17.994s` an
 
 For relative movement, the full unit suite reported `Ran 133 tests in 24.420s` and `OK`. Unit tests covered all six directions, unit conversion, clarification and RTL routing, confirmation, stale heading, geofence, altitude and battery rejection. Live `--scenario relative` on both SITL backends exercised right 4 m and up 3 m. ArduCopter reported horizontal errors of 0.30 m and 0.06 m, with altitude errors of 0.04 m and 0.25 m. PX4 reported horizontal errors of 0.44 m and 0.13 m, with altitude errors of 0.05 m and 0.28 m. AirSim heading conversion was tested with mocks.
 
+The takeoff-rule audit used only the 72 development cases. `python -B -m training.function_calls evaluate --development --perfect-model --output training/out/stage4_takeoff_before.json` reported 40/40 supported exact matches, 32/32 correct rejections, and zero wrong previews. All 16 supported takeoff requests matched. The supplied model responses in this audit were expected non-takeoff calls. No takeoff-rule change was needed.
+
 **The legacy `dronepy.fleet` swarm console is centralized.** It hosts one `SwarmAuthority` in a single process and uses one backend per vehicle. Its original partition harness changes that authority's view of connectivity. The newer `dronepy.peer_fleet` CLI runs independent authenticated peers with durable logs and no `SwarmAuthority`. [Peer fleet setup and recovery](PEER_FLEET.md)
 
 The earlier guarded and relaxed grounded-first results below are historical. The current gate checks complete request coverage and extracts takeoff altitude from the operator's words.
