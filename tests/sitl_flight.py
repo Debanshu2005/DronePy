@@ -1,6 +1,8 @@
-"""Live ArduCopter regression scenarios. Run manually with --binary."""
+"""Live simulator regression scenarios for the shared flight contract."""
 
 import argparse
+import json
+import re
 import select
 import socket
 import subprocess
@@ -129,13 +131,13 @@ def telemetry_loss(adapter, handler):
     adapter._receive = lambda message, now: None if message.get_type() == "GLOBAL_POSITION_INT" else receive(message, now)
     until(lambda: not adapter.heartbeat_enabled, handler.manager.tick, "heartbeat withdrawal after telemetry loss", 10)
     until(lambda: adapter.telemetry.mode == "LAND", handler.manager.tick, "native LAND on GCS loss", 12)
-    print("PASS telemetry loss withdrew heartbeat and ArduCopter entered LAND", flush=True)
+    print("PASS telemetry loss withdrew heartbeat and the controller entered LAND", flush=True)
     until(lambda: ground(adapter), handler.manager.tick, "disarm after telemetry-loss LAND", 45)
 
 
-def native_fence(adapter, handler):
+def native_fence(adapter, handler, set_parameter=set_sim_parameter, fence_parameter="FENCE_ALT_MAX"):
     takeoff(handler, adapter, altitude=13)
-    set_sim_parameter(adapter, "FENCE_ALT_MAX", 10)
+    set_parameter(adapter, fence_parameter, 10)
     until(lambda: adapter.telemetry.fence_breached, adapter.poll, "native fence breach", 15)
     until(lambda: adapter.telemetry.mode == "LAND", handler.manager.tick, "native fence LAND", 12)
     print("PASS geofence breach triggered native LAND", flush=True)
@@ -153,8 +155,38 @@ def low_battery(adapter, handler):
     until(lambda: ground(adapter), adapter.poll, "disarm after battery RTL", 65)
 
 
-def crash_child(port, marker):
-    adapter = ArduCopterSITL(port)
+def px4_parameter(adapter, name, value):
+    # This helper is used only with the verified local SITL fixture.
+    params = adapter._controller.client.param
+    adapter._call(params.set_param_float(name, float(value)), 5)
+    actual = adapter._call(params.get_param_float(name), 5)
+    assert abs(actual - value) < 0.001, (name, actual, value)
+
+
+def px4_low_battery(adapter, handler):
+    takeoff(handler, adapter)
+    params = adapter._controller.client.param
+    names = ("SIM_BAT_MIN_PCT", "SIM_BAT_DRAIN")
+    original = {name: adapter._call(params.get_param_float(name), 5) for name in names}
+    try:
+        # Discharge to 15 percent, between the critical RTL and emergency LAND thresholds.
+        px4_parameter(adapter, "SIM_BAT_MIN_PCT", 15)
+        px4_parameter(adapter, "SIM_BAT_DRAIN", 10)
+        until(lambda: adapter.telemetry.mode == "RTL", adapter.poll, "native low battery RTL", 20)
+        print("PASS simulated battery critical threshold triggered PX4 native RTL", flush=True)
+        until(lambda: ground(adapter), adapter.poll, "disarm after battery RTL", 65)
+    finally:
+        for name, value in original.items():
+            px4_parameter(adapter, name, value)
+
+
+def crash_child(port, marker, px4_listener=None):
+    if px4_listener is None:
+        adapter = ArduCopterSITL(port)
+    else:
+        from dronepy.flight.px4 import PX4SITL
+
+        adapter = PX4SITL(port, px4_listener)
     ready(adapter)
     handler = CommandHandler(FlightManager(adapter, FlightSettings.load(PLACES)))
     takeoff(handler, adapter)
@@ -227,8 +259,43 @@ def _observe_crash(child, marker, simulator, client):
           observe, "crash LAND disarm", 45)
 
 
-def cli_flight(port, slm_port=None):
-    args = [sys.executable, "-u", "-B", "-m", "dronepy", "--sitl-port", str(port), "--places", str(PLACES)]
+def px4_companion_crash(port, listener, directory):
+    marker = directory / "airborne"
+    args = [sys.executable, "-u", "-B", "-m", "tests.sitl_flight", "--child", str(port), str(marker),
+            "--px4-listener", str(listener)]
+    with subprocess.Popen(args, cwd=ROOT) as child:
+        status = {}
+
+        def read():
+            result = subprocess.run([str(listener.absolute()), "vehicle_status", "-n", "1"],
+                                    capture_output=True, text=True, check=True, timeout=2)
+            status.clear()
+            status.update(re.findall(r"^\s*(arming_state|nav_state|failsafe|gcs_connection_lost):\s*(\w+)\s*$",
+                                     result.stdout, re.MULTILINE))
+
+        try:
+            until(lambda: marker.exists() or child.poll() is not None, lambda: None, "PX4 companion child airborne", 65)
+            assert marker.exists() and child.poll() is None
+            read()
+            assert status["arming_state"] == "2" and status["gcs_connection_lost"] == "False"
+            child.kill()
+            child.wait(5)
+            # Read native status without opening a link or sending GCS traffic.
+            until(lambda: status.get("nav_state") == "18" and status.get("failsafe") == "True"
+                  and status.get("gcs_connection_lost") == "True", read, "PX4 native LAND after companion crash", 15)
+            print(f"PASS PX4 companion killed (exit {child.returncode}); native LAND on GCS loss", flush=True)
+            until(lambda: status.get("arming_state") == "1", read, "PX4 crash LAND disarm", 45)
+        finally:
+            if child.poll() is None:
+                child.kill()
+
+
+def cli_flight(port, slm_port=None, config=None):
+    args = [sys.executable, "-u", "-B", "-m", "dronepy"]
+    if config is None:
+        args.extend(("--sitl-port", str(port), "--places", str(PLACES)))
+    else:
+        args.extend(("--flight-config", str(config)))
     if slm_port is not None:
         args.extend(("--slm-port", str(slm_port)))
     with subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -327,9 +394,44 @@ def run(binary, name, port, slm_port=None):
                     simulator.terminate()
 
 
+def run_px4(port, listener, scenarios):
+    from dronepy.flight.px4 import PX4SITL
+
+    common = {"flight": flight, "telemetry": telemetry_loss, "battery": px4_low_battery}
+    for scenario in scenarios:
+        if scenario in {"crash", "cli"}:
+            with tempfile.TemporaryDirectory(prefix="dronepy-px4-") as temporary:
+                directory = Path(temporary)
+                if scenario == "crash":
+                    px4_companion_crash(port, listener, directory)
+                else:
+                    config = directory / "simulator.json"
+                    config.write_text(json.dumps({"backend": "px4", "port": port, "places": str(PLACES),
+                                                  "px4_listener": str(listener.absolute())}), encoding="utf-8")
+                    cli_flight(port, config=config)
+            continue
+        adapter = PX4SITL(port, listener)
+        try:
+            print(f"PX4 SITL {scenario}: connected on UDP {port}", flush=True)
+            ready(adapter)
+            handler = CommandHandler(FlightManager(adapter, FlightSettings.load(PLACES)))
+            adapter.require_failsafes(handler.manager.settings)
+            if scenario == "fence":
+                try:
+                    native_fence(adapter, handler, px4_parameter, "GF_MAX_VER_DIST")
+                finally:
+                    px4_parameter(adapter, "GF_MAX_VER_DIST", adapter.parameters["GF_MAX_VER_DIST"])
+            else:
+                common[scenario](adapter, handler)
+        finally:
+            adapter.close()
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--binary", type=Path)
+    parser.add_argument("--px4-port", type=int, help="Use an isolated, already running PX4 SITL instance")
+    parser.add_argument("--px4-listener", type=Path, help="Path to the local PX4 SITL build's px4-listener")
     parser.add_argument("--child", nargs=2)
     parser.add_argument("--port", type=int, default=25763)
     parser.add_argument("--slm-port", type=int, help="Use the local model server for the CLI scenario")
@@ -337,7 +439,12 @@ def main():
     parser.add_argument("--scenario", choices=available, action="append")
     args = parser.parse_args()
     if args.child:
-        crash_child(int(args.child[0]), Path(args.child[1]))
+        crash_child(int(args.child[0]), Path(args.child[1]), args.px4_listener)
+        return
+    if args.px4_port is not None:
+        if args.binary is not None or not args.scenario or args.px4_listener is None:
+            parser.error("--px4-port requires --px4-listener and an explicit --scenario, and excludes --binary")
+        run_px4(args.px4_port, args.px4_listener, args.scenario)
         return
     if args.binary is None:
         parser.error("--binary is required")

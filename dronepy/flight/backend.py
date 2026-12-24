@@ -1,4 +1,4 @@
-"""Controller contract shared by the two simulator backends."""
+"""Flight-controller contract shared by the simulator backends."""
 
 from typing import TYPE_CHECKING, Protocol
 

@@ -4,21 +4,22 @@ import json
 from queue import Empty, Queue
 from threading import Thread
 
-from .arducopter import ArduCopterSITL
 from .command_handler import DIRECT_COMMANDS, CommandHandler, FlightRejected
 from .flight_manager import FlightPlan, FlightManager, FlightSettings
+from .simulator_config import SimulatorConfig
 
 
 def run_sitl(port, places, first_instruction=None, slm_port=None):
-    settings = FlightSettings.load(places)
-    run_simulator(ArduCopterSITL(port), settings, first_instruction, slm_port)
+    run_configured(SimulatorConfig("ardupilot", port, places, slm_port=slm_port), first_instruction)
 
 
 def run_airsim(port, vehicle, places, first_instruction=None, slm_port=None):
-    from .airsim_backend import AirSimSITL
+    run_configured(SimulatorConfig("airsim", port, places, vehicle, slm_port), first_instruction)
 
-    settings = FlightSettings.load(places)
-    run_simulator(AirSimSITL(port, vehicle), settings, first_instruction, slm_port)
+
+def run_configured(connection, first_instruction=None):
+    settings = FlightSettings.load(connection.places)
+    run_simulator(connection.connect(), settings, first_instruction, connection.slm_port)
 
 
 def run_simulator(adapter, settings, first_instruction=None, slm_port=None):

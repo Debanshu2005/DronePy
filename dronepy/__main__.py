@@ -13,6 +13,7 @@ def main() -> None:
     parser.add_argument("request", nargs="?", help="Mission request text")
     parser.add_argument("--config", default="config.json", help="Path to the DronePy config file")
     parser.add_argument("--dry-run", action="store_true", help="Plan and safety-check without execution")
+    parser.add_argument("--flight-config", help="JSON file selecting an explicit simulator backend")
     parser.add_argument("--sitl-port", type=int, help="Enable Stage 1 flight via a local ArduCopter SITL TCP port")
     parser.add_argument("--airsim-port", type=int, help="Enable flight via a local AirSim TCP port")
     parser.add_argument("--vehicle", help="Named AirSim SimpleFlight vehicle")
@@ -24,6 +25,22 @@ def main() -> None:
         help="Run only the planner with a config-derived mock profile",
     )
     args = parser.parse_args()
+
+    if args.flight_config is not None:
+        if (args.sitl_port is not None or args.airsim_port is not None or args.vehicle or args.places
+                or args.slm_port is not None or args.dry_run or args.planner_only):
+            parser.error("--flight-config supplies all simulator options and requires flight mode")
+        from .flight.cli import run_configured
+        from .flight.command_handler import FlightRejected
+        from .flight.simulator_config import SimulatorConfig
+
+        try:
+            run_configured(SimulatorConfig.load(args.flight_config), args.request)
+        except (FlightRejected, OSError, ImportError) as exc:
+            parser.exit(1, f"SITL: {exc}\n")
+        except KeyboardInterrupt:
+            return
+        return
 
     if args.sitl_port is not None or args.airsim_port is not None:
         if not args.places or args.dry_run or args.planner_only:

@@ -124,9 +124,14 @@ class ArduCopterSITL:
     def _receive(self, message, now):
         kind = message.get_type()
         source = (message.get_srcSystem(), message.get_srcComponent())
-        if (self._target is None and kind == "HEARTBEAT" and source[1] == self.protocol.MAV_COMP_ID_AUTOPILOT1
-                and message.autopilot == self.protocol.MAV_AUTOPILOT_ARDUPILOTMEGA
-                and message.type == self.protocol.MAV_TYPE_QUADROTOR):
+        if (kind == "HEARTBEAT" and source[1] == self.protocol.MAV_COMP_ID_AUTOPILOT1
+                and message.autopilot != self.protocol.MAV_AUTOPILOT_INVALID):
+            if message.autopilot != self.protocol.MAV_AUTOPILOT_ARDUPILOTMEGA or message.type != self.protocol.MAV_TYPE_QUADROTOR:
+                self.heartbeat_enabled = False
+                raise FlightRejected("ArduPilot backend received a heartbeat from a different autopilot or vehicle type")
+            if self._target is not None and source != self._target:
+                self.heartbeat_enabled = False
+                raise FlightRejected("ArduPilot SITL link received heartbeats from multiple flight controllers")
             self._target = source
         if self._target is None or source != self._target:
             return

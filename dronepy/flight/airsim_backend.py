@@ -1,5 +1,6 @@
 """SimpleFlight adapter with an independent landing watchdog."""
 
+import json
 import math
 import subprocess
 import sys
@@ -7,7 +8,7 @@ import time
 from queue import Empty, Queue
 from threading import Thread
 
-from .command_handler import FlightRejected
+from .command_handler import FlightRejected, unique_object
 from .flight_manager import Point, Step, Telemetry
 
 
@@ -15,6 +16,18 @@ def local_client(port):
     import airsim
 
     return airsim.MultirotorClient(ip="127.0.0.1", port=port, timeout_value=1)
+
+
+def require_simpleflight(client, vehicle):
+    if vehicle not in client.listVehicles():
+        raise FlightRejected(f"AirSim vehicle not found: {vehicle}")
+    try:
+        settings = json.loads(client.getSettingsString(), object_pairs_hook=unique_object)
+        vehicle_type = settings["Vehicles"][vehicle]["VehicleType"]
+        if settings["SimMode"].casefold() != "multirotor" or vehicle_type.casefold() != "simpleflight":
+            raise FlightRejected(f"AirSim vehicle {vehicle} is not an explicitly configured SimpleFlight multicopter")
+    except (AttributeError, KeyError, TypeError, json.JSONDecodeError) as exc:
+        raise FlightRejected(f"Could not verify SimpleFlight identity for AirSim vehicle {vehicle}") from exc
 
 
 class LandingWatchdog:
@@ -55,8 +68,7 @@ class AirSimSITL:
             raise FlightRejected("Expected a named SimpleFlight vehicle and a loopback AirSim TCP port")
         self.client = client if client is not None else local_client(port)
         self.vehicle = vehicle
-        if vehicle not in self.client.listVehicles():
-            raise FlightRejected(f"AirSim vehicle not found: {vehicle}")
+        require_simpleflight(self.client, vehicle)
         self.watchdog = watchdog if watchdog is not None else LandingWatchdog(port, vehicle)
         self.clock = clock
         self.telemetry = Telemetry(battery_percent=100.0, mode="LOITER")

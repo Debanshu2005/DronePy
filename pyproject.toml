@@ -12,6 +12,7 @@ dependencies = ["pydantic>=2,<3"]
 
 [project.optional-dependencies]
 sitl = ["pymavlink>=2.4", "pyserial>=3.5"]
+px4 = ["pymavlink>=2.4", "mavsdk>=3,<4"]
 peer = ["cryptography>=43"]
 airsim = [
     "airsim==1.8.1",

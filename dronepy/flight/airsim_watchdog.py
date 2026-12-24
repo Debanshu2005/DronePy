@@ -4,7 +4,7 @@ import sys
 from queue import Empty, Queue
 from threading import Thread
 
-from .airsim_backend import local_client
+from .airsim_backend import local_client, require_simpleflight
 
 
 def monitor(pulses, recover, timeout=3):
@@ -25,8 +25,7 @@ def monitor(pulses, recover, timeout=3):
 
 def main(port, vehicle):
     client = local_client(int(port))
-    if vehicle not in client.listVehicles():
-        raise RuntimeError(f"Unknown AirSim vehicle: {vehicle}")
+    require_simpleflight(client, vehicle)
     pulses = Queue()
 
     def receive():
@@ -35,6 +34,7 @@ def main(port, vehicle):
         pulses.put(None)
 
     def land():
+        require_simpleflight(client, vehicle)
         client.enableApiControl(True, vehicle_name=vehicle)
         client.landAsync(vehicle_name=vehicle).join()
         if client.getMultirotorState(vehicle_name=vehicle).landed_state == 0:

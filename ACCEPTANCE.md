@@ -2,7 +2,9 @@
 
 The [Qwen V1 freeze](training/FUNCTION_CALL_V1.md) records the completed Colab evaluation, its reported model hash, and its limitations. The 200 V1 final cases are seen data.
 
-Validation used Python mocks, local swarm worker processes with simulated positions and an injected communication partition, recorded images, local GGUF inference, and ArduCopter SITL. AirSim and real hardware were not run.
+Validation used Python mocks, local swarm worker processes with simulated positions and an injected communication partition, recorded images, local GGUF inference, ArduCopter SITL, and PX4 SITL. AirSim and real hardware were not run. [Flight backend commands and SITL setup](FLIGHT_BACKENDS.md)
+
+The configurable backend regression suite reported `Ran 127 tests in 17.994s` and `OK` with `python -u -B -m unittest discover -s tests`. Shared PX4 SIH scenarios exercised confirmation, named-place navigation, survey, immediate STOP and LAND, valid and invalid RTL, telemetry loss, geofence breach, companion crash, battery RTL, and the configuration-based CLI. Simulator commands and native recovery parameters are in the backend guide.
 
 **The legacy `dronepy.fleet` swarm console is centralized.** It hosts one `SwarmAuthority` in a single process and uses one backend per vehicle. Its original partition harness changes that authority's view of connectivity. The newer `dronepy.peer_fleet` CLI runs independent authenticated peers with durable logs and no `SwarmAuthority`. [Peer fleet setup and recovery](PEER_FLEET.md)
 

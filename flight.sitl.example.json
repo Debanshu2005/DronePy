@@ -1,0 +1,5 @@
+{
+  "backend": "ardupilot",
+  "port": 25763,
+  "places": "places.sitl.example.json"
+}
