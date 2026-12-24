@@ -34,6 +34,8 @@ class LightFlightValidator(FunctionPlanner):
         proposal = self.validate(decode_response(propose(tail, non_takeoff=True)))
         if any(call.name == "takeoff" for call in proposal):
             raise FlightRejected("The model cannot propose takeoff")
+        if any(call.name == "move_relative" for call in proposal):
+            raise FlightRejected("Relative movement only uses the distance and direction parsed from the request")
 
         labels = {}
         for function, group, names in (("goto_place", "places", self.places), ("survey_area", "areas", self.areas)):

@@ -1,0 +1,43 @@
+{
+  "places": [
+    "obsidian kiosk",
+    "tamarind stile",
+    "marble culvert",
+    "gull footbridge",
+    "vermilion cairn",
+    "birch beacon"
+  ],
+  "areas": [
+    "lentil terraces",
+    "bracken quadrangle",
+    "osier rows",
+    "chalk paddock",
+    "vervet lot",
+    "pebble basin"
+  ],
+  "aliases": {
+    "places": {
+      "black kiosk": "obsidian kiosk",
+      "orchard stile": "tamarind stile",
+      "stone drain": "marble culvert",
+      "gull crossing": "gull footbridge",
+      "red cairn": "vermilion cairn",
+      "birch light": "birch beacon"
+    },
+    "areas": {
+      "pulse terraces": "lentil terraces",
+      "fern quadrangle": "bracken quadrangle",
+      "willow rows": "osier rows",
+      "white paddock": "chalk paddock",
+      "monkey lot": "vervet lot",
+      "gravel basin": "pebble basin"
+    }
+  },
+  "fixture": {
+    "default_altitude_m": 5,
+    "max_altitude_m": 15,
+    "airborne_altitude_m": 5,
+    "heading_deg": 90,
+    "position": "Use disarmed state for takeoff, airborne for other supported requests, and both for rejections."
+  }
+}

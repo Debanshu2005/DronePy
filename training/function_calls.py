@@ -92,7 +92,8 @@ class PreviewBackend:
             home=home, position=home, altitude_m=5 if airborne else 0, battery_percent=100,
             gps_fix=3, position_ok=True, home_confirmed=True, armed=airborne,
             mode="GUIDED" if airborne else "LOITER",
-            received=dict.fromkeys(("heartbeat", "gps", "position", "ekf", "battery", "home", "fence"), 0),
+            heading_deg=90,
+            received=dict.fromkeys(("heartbeat", "gps", "position", "ekf", "battery", "home", "fence", "heading"), 0),
         )
 
     def poll(self):

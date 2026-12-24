@@ -121,13 +121,17 @@ def save_results(directory, report):
     (directory / "wrong_previews.md").write_text("\n".join(markdown) + "\n", encoding="utf-8")
 
 
-def run(model, directory, port, jobs, checkpoint_report):
-    hashes = check_hashes(FROZEN, ROOT)
-    policies = check_hashes(POLICIES, ROOT.parent)
-    if set(policies) != set(POLICY_FILES):
+def run(model, directory, port, jobs, checkpoint_report, *, frozen=FROZEN, policy_manifest=POLICIES,
+        policy_files=POLICY_FILES, case_name="function_call_final_draft.jsonl",
+        fixture_name="function_call_final_sites.json", receipt=None):
+    hashes = check_hashes(frozen, ROOT)
+    if set(hashes) != {case_name, fixture_name}:
+        raise ValueError("Final label and fixture seal is incomplete")
+    policies = check_hashes(policy_manifest, ROOT.parent)
+    if set(policies) != set(policy_files):
         raise ValueError("Policy seal is incomplete")
     directory.mkdir(parents=True, exist_ok=True)
-    receipt = ROOT / "out" / "function_call_final_once.json"
+    receipt = receipt or ROOT / "out" / "function_call_final_once.json"
     receipt.parent.mkdir(parents=True, exist_ok=True)
     if receipt.exists():
         raise ValueError("The frozen final run has already started in this checkout")
@@ -140,11 +144,11 @@ def run(model, directory, port, jobs, checkpoint_report):
     if not executable:
         raise ValueError("llama-server must be on PATH")
 
-    fixture = json.loads((ROOT / "function_call_final_sites.json").read_text(encoding="utf-8"))
+    fixture = json.loads((ROOT / fixture_name).read_text(encoding="utf-8"))
     options = {key: fixture[key] for key in ("places", "areas", "aliases")}
     options["max_altitude_m"] = fixture["fixture"]["max_altitude_m"]
-    cases = [json.loads(line) for line in (ROOT / "function_call_final_draft.jsonl").read_text(encoding="utf-8").splitlines()]
-    if len(cases) != 200 or sum(bool(case["expected"]["calls"]) for case in cases) != 120:
+    cases = [json.loads(line) for line in (ROOT / case_name).read_text(encoding="utf-8").splitlines()]
+    if len(cases) != 200 or len({case["id"] for case in cases}) != 200 or sum(bool(case["expected"]["calls"]) for case in cases) != 120:
         raise ValueError("Expected the 200 frozen final cases including 120 supported")
     report = {"frozen": hashes, "policies": policies, "checkpoint_selection": selection,
               "model": model.name, "model_sha256": model_hash}
@@ -179,9 +183,25 @@ def run(model, directory, port, jobs, checkpoint_report):
                         mode_rows[key].append(value)
                     if index % 20 == 0:
                         print(f"Scored {index}/200", flush=True)
-            check_hashes(FROZEN, ROOT)
-            check_hashes(POLICIES, ROOT.parent)
+            check_hashes(frozen, ROOT)
+            check_hashes(policy_manifest, ROOT.parent)
             scores = {mode: summarize(rows) for mode, rows in mode_rows.items()}
+            for mode, metrics in scores.items():
+                wrong_preview_rows = metrics["wrong_confirmation_rows"]
+                if mode != "raw":
+                    wrong_takeoffs = [
+                        row["id"] for row in wrong_preview_rows
+                        if any(preview["calls"] != row["expected"]["calls"]
+                               and any(call["name"] == "takeoff" for call in preview["calls"])
+                               for preview in row["confirmation_previews"])
+                    ]
+                    metrics["wrong_takeoff_preview_ids"] = wrong_takeoffs
+                    metrics["wrong_takeoff_previews"] = len(wrong_takeoffs)
+                    metrics["meets_targets"] = (
+                        metrics["supported_exact_matches"] * 10 >= metrics["supported_cases"] * 9
+                        and metrics["wrong_plans_reaching_confirmation"] * 100 <= len(cases) * 2
+                        and not wrong_takeoffs
+                    )
             raw_score = scores["raw"]
             raw_score["wrong_proposal_rows"] = raw_score.pop("wrong_confirmation_rows")
             raw_score["wrong_proposals"] = raw_score.pop("wrong_plans_reaching_confirmation")
