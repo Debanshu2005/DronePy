@@ -13,7 +13,7 @@ from ..flight.command_handler import (
 def output_schema(places, areas, *, include_takeoff=True):
     variants = []
     for name, schema in FUNCTION_SCHEMAS.items():
-        if name == "move_relative" or (name == "takeoff" and not include_takeoff):
+        if not include_takeoff and name in {"takeoff", "move_relative"}:
             continue
         arguments = json.loads(json.dumps(schema))
         if name == "takeoff":
@@ -29,13 +29,19 @@ def output_schema(places, areas, *, include_takeoff=True):
             "properties": {"calls": {"type": "array", "minItems": 0, "maxItems": 8, "items": {"oneOf": variants}}}}
 
 
-def build_function_prompt(instruction, places, areas):
+def build_function_prompt(instruction, places, areas, *, aliases=None, include_relative=True):
     names = json.dumps({"places": sorted(places), "areas": sorted(areas)}, separators=(",", ":"))
+    alias_text = f"Saved aliases (alias to canonical name): {json.dumps(aliases, sort_keys=True)}\n" if aliases else ""
+    movement = ("move_relative (direction, distance_m), " if include_relative else "")
+    movement_rule = ("For relative movement, require an explicit direction and distance unit, then give the distance in metres. "
+                     if include_relative else "")
     return (
+        alias_text +
         "Translate the pilot request into JSON {\"calls\":[{\"name\":\"...\",\"arguments\":{}}]}.\n"
-        "Functions: takeoff (empty arguments), goto_place (place), survey_area (area), hold, rtl, land.\n"
+        f"Functions: takeoff (empty arguments), goto_place (place), survey_area (area), {movement}hold, rtl, land.\n"
         "Named destinations must be in the lists below. Survey means a flight pattern. "
-        "Never provide altitude or units. The application reads those itself. Preserve the order of instructions.\n"
+        "Never provide takeoff altitude. The application reads it itself. "
+        f"{movement_rule}Preserve the order of instructions.\n"
         "Return {\"calls\":[]} for negations, questions, conditions, unknown places, ambiguous or unsupported requests. "
         "Reject the whole request if any part is unsupported. Use only the requested actions.\n"
         f"Saved lists: {names}\nPilot request: {json.dumps(instruction, ensure_ascii=False)}\nJSON:"
@@ -269,12 +275,11 @@ class FunctionPlanner:
         self.aliases = aliases or {}
 
     def propose(self, instruction, *, non_takeoff=False):
-        prompt = build_function_prompt(instruction, self.places, self.areas)
-        if self.aliases:
-            prompt = f"Saved aliases (alias to canonical name): {json.dumps(self.aliases)}\n" + prompt
+        prompt = build_function_prompt(instruction, self.places, self.areas, aliases=self.aliases,
+                                       include_relative=not non_takeoff)
         schema = self.schema
         if non_takeoff:
-            prompt = ("Takeoff and altitude changes are unavailable for this request. "
+            prompt = ("Takeoff, altitude changes and relative movement are unavailable for this request. "
                       "If any requested action is unavailable, reject the entire request.\n" + prompt)
             schema = output_schema(self.places, self.areas, include_takeoff=False)
         return self.completion(prompt, schema)

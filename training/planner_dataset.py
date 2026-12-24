@@ -44,11 +44,20 @@ def load_jsonl(path: str | Path) -> list[dict[str, Any]]:
 def validate_example(example: dict[str, Any]) -> None:
     """Raise ValueError if a training example does not match the required shape."""
     if "places" in example or "areas" in example:
-        if set(example) != {"instruction", "places", "areas", "response"} or not isinstance(example["instruction"], str) or not example["instruction"].strip():
+        required = {"instruction", "places", "areas", "response"}
+        if (not required <= set(example) <= required | {"aliases"} or not isinstance(example["instruction"], str)
+                or not example["instruction"].strip()):
             raise ValueError("Invalid function-call training example")
         for key in ("places", "areas"):
             if not isinstance(example[key], list) or any(not isinstance(name, str) or not name.strip() for name in example[key]):
                 raise ValueError(f"Expected named destinations in {key}")
+        aliases = example.get("aliases", {})
+        if not isinstance(aliases, dict) or aliases.keys() - {"places", "areas"}:
+            raise ValueError("Invalid saved aliases")
+        for kind, names in aliases.items():
+            if not isinstance(names, dict) or any(not isinstance(alias, str) or not alias.strip()
+                                                  or name not in example[kind] for alias, name in names.items()):
+                raise ValueError(f"Each alias must point to a saved name in {kind}")
         calls = decode_response(json.dumps(example["response"]))
         for call in calls:
             if call.name == "goto_place" and call.argument not in example["places"]:
@@ -95,7 +104,8 @@ def build_prompt(example: dict[str, Any]) -> str:
     """Build the exact planner prompt format used by DronePy."""
     validate_example(example)
     if "places" in example:
-        return build_function_prompt(example["instruction"], example["places"], example["areas"])
+        return build_function_prompt(example["instruction"], example["places"], example["areas"],
+                                     aliases=example.get("aliases"))
 
     fc = example["hardware"]["fc"]
     controller_family = fc["controller_family"] if "controller_family" in fc else fc["family"]

@@ -11,7 +11,10 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
-from planner_dataset import build_prompt, format_supervised_text, load_jsonl
+if __package__:
+    from .planner_dataset import build_prompt, format_supervised_text, load_jsonl
+else:
+    from planner_dataset import build_prompt, format_supervised_text, load_jsonl
 
 
 CHECKPOINT_STATE_FILES = ("trainer_state.json", "adapter_model.safetensors", "optimizer.pt", "scheduler.pt", "rng_state.pth")
@@ -69,12 +72,15 @@ def build_model_kwargs(args: argparse.Namespace, torch_module: Any, transformers
 def sentence_pattern(example):
     """Ignore saved names, numeric values, punctuation and routine courtesy wrappers."""
     text = example["instruction"].casefold().replace("’", "'").strip()
-    labels = sorted(((name.casefold(), kind) for kind in ("places", "areas") for name in example.get(kind, ())),
+    aliases = example.get("aliases", {})
+    labels = sorted(((name.casefold(), kind) for kind in ("places", "areas")
+                     for name in (*example.get(kind, ()), *aliases.get(kind, {}))),
                     key=lambda item: (-len(item[0]), item))
     for name, kind in labels:
         text = re.sub(r"(?<!\w)" + re.escape(name) + r"(?!\w)", f" {kind}_slot ", text)
     text = re.sub(r"(?<!\w)[+-]?\d+(?:[.,]\d+)?(?!\d)", " number_slot ", text)
     text = re.sub(r"\b(?:m|metres?|meters?|ft|foot|feet)\b", " distance_unit ", text)
+    text = re.sub(r"\b(?:forward|backwards?|left|right|up|down)\b", " direction_slot ", text)
     text = re.sub(r"\band\s+then\b|;\s*(?:then\s+)?", " then ", text)
     text = re.sub(r"^(?:please\b|i (?:want|need) you to\b|go ahead and\b)[ ,]*", "", text)
     return " ".join(re.findall(r"\w+", text))
