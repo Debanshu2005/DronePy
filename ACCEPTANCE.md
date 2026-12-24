@@ -12,6 +12,10 @@ The takeoff-rule audit used only the 72 development cases. `python -B -m trainin
 
 `python -B -m training.build_function_call_v2 --output training/out/function_calls_v2.jsonl` generated 4,600 examples and reported 4,035 training rows, 565 validation rows, zero sentence-pattern overlap across the split, and zero exact reserved-instruction overlap. The default combined corpus SHA-256 is `a458476fe2cff2eb3b41634f35500fa80b823b6914ffaf0f69801bb7e248088b`. The full unit suite reported `Ran 133 tests in 22.375s` and `OK`.
 
+The [V2 final review draft](training/FUNCTION_CALL_V2_FINAL_REVIEW.md) contains 200 unique requests, 120 supported and 80 rejected, with zero exact overlap with the reserved cases and zero normalized pattern overlap with the V2 training corpus. The scorer refused execution before the approval manifests existed. The draft remains unscored.
+
+`Start-AirSim.ps1` and `Start-DronePyFleet.ps1` with `-ValidateOnly` validated fleet sizes 1, 2, and 4. The fleet launcher rejected a file whose bytes differed from the frozen V1 SHA-256. The matching V1 GGUF and live AirSim remain **NOT TESTED**. [AirSim setup and checklist](sim/airsim/README.md)
+
 **The legacy `dronepy.fleet` swarm console is centralized.** It hosts one `SwarmAuthority` in a single process and uses one backend per vehicle. Its original partition harness changes that authority's view of connectivity. The newer `dronepy.peer_fleet` CLI runs independent authenticated peers with durable logs and no `SwarmAuthority`. [Peer fleet setup and recovery](PEER_FLEET.md)
 
 The earlier guarded and relaxed grounded-first results below are historical. The current gate checks complete request coverage and extracts takeoff altitude from the operator's words.
