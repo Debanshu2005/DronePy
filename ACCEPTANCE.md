@@ -1,5 +1,7 @@
 # DronePy acceptance evidence
 
+The [Qwen V1 freeze](training/FUNCTION_CALL_V1.md) records the completed Colab evaluation, its reported model hash, and its limitations. The 200 V1 final cases are seen data.
+
 Validation used Python mocks, local swarm worker processes with simulated positions and an injected communication partition, recorded images, local GGUF inference, and ArduCopter SITL. AirSim and real hardware were not run.
 
 **The legacy `dronepy.fleet` swarm console is centralized.** It hosts one `SwarmAuthority` in a single process and uses one backend per vehicle. Its original partition harness changes that authority's view of connectivity. The newer `dronepy.peer_fleet` CLI runs independent authenticated peers with durable logs and no `SwarmAuthority`. [Peer fleet setup and recovery](PEER_FLEET.md)
