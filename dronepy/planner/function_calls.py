@@ -5,14 +5,15 @@ import re
 from urllib.request import ProxyHandler, Request, build_opener
 
 from ..flight.command_handler import (
-    DIRECT_COMMANDS, FUNCTION_SCHEMAS, FlightRejected, FunctionCall, parse_function_calls, unique_object,
+    DIRECT_COMMANDS, FUNCTION_SCHEMAS, RELATIVE_DISTANCE, FlightRejected, FunctionCall, RelativeMove,
+    parse_function_calls, unique_object,
 )
 
 
 def output_schema(places, areas, *, include_takeoff=True):
     variants = []
     for name, schema in FUNCTION_SCHEMAS.items():
-        if name == "takeoff" and not include_takeoff:
+        if name == "move_relative" or (name == "takeoff" and not include_takeoff):
             continue
         arguments = json.loads(json.dumps(schema))
         if name == "takeoff":
@@ -53,12 +54,19 @@ def decode_response(payload):
 
 def calls_json(calls):
     keys = {"takeoff": "altitude_m", "goto_place": "place", "survey_area": "area"}
-    return {"calls": [{"name": call.name, "arguments": {} if call.argument is None else {keys[call.name]: call.argument}}
-                      for call in calls]}
+    entries = []
+    for call in calls:
+        if isinstance(call.argument, RelativeMove):
+            arguments = {"direction": call.argument.direction, "distance_m": call.argument.distance_m}
+        else:
+            arguments = {} if call.argument is None else {keys[call.name]: call.argument}
+        entries.append({"name": call.name, "arguments": arguments})
+    return {"calls": entries}
 
 
 _TAKEOFF = r"(?:take\s?off|launch|lift off|get airborne|take flight)"
 _ALTITUDE = r"([+-]?[0-9]+(?:\.[0-9]+)?)\s*(meters?|metres?|m|feet|foot|ft)"
+_RELATIVE = r"(?:move|fly|go|slide|shift)\s+(?:to the\s+)?(forward|backwards?|back|left|right|up|down)"
 _GOTO = r"(?:go(?: straight| directly| over)? to|fly(?: directly| over)? to|navigate(?: over)? to|head(?: straight)? to|travel(?: directly)? to|move to|visit|proceed to|set course for|make for)"
 _SURVEY = r"(?:survey(?: all of| across| the full)?|run (?:a|the) survey (?:at|over|for)|fly (?:the survey pattern|survey passes) (?:over|at))"
 
@@ -124,6 +132,19 @@ def screen_instruction(instruction):
         raise FlightRejected("Conditional or scheduled flight instructions are rejected")
 
 
+def relative_move(text):
+    if re.fullmatch(r"(?:please )?go back(?: please)?", text):
+        raise FlightRejected("What do you mean by go back? Give a backward distance with units, or say go back home.")
+    match = re.fullmatch(r"(?:please )?" + _RELATIVE + r"\s+(?:by\s+)?" + _ALTITUDE + r"(?: please)?", text)
+    if not match:
+        return None
+    direction, number, unit = match.groups()
+    distance = round(float(number) * (0.3048 if unit in {"ft", "feet", "foot"} else 1), 4)
+    if not RELATIVE_DISTANCE["minimum"] <= distance <= RELATIVE_DISTANCE["maximum"]:
+        raise FlightRejected("Relative distance must be between 0.5 and 50 metres")
+    return FunctionCall("move_relative", RelativeMove("backward" if direction.startswith("back") else direction, distance))
+
+
 def _label_matches(text, labels):
     names = sorted({label.casefold() for label in labels}, key=lambda label: (-len(label), label))
     if not names:
@@ -157,7 +178,9 @@ def grounded_calls(instruction, places, areas, *, aliases=None, paraphrases=Fals
     result = []
     for segment in segments:
         text = re.sub(r"^(?:please |i want you to |i need you to )", "", segment.strip())
-        if re.fullmatch(_TAKEOFF + r"(?: now)?", text):
+        if move := relative_move(text):
+            result.append(move)
+        elif re.fullmatch(_TAKEOFF + r"(?: now)?", text):
             result.append(FunctionCall("takeoff"))
         elif match := re.fullmatch(_TAKEOFF + r"(?: now)?\s*(?:to(?: exactly| an altitude of)? |at |:\s*|and (?:climb to|reach) )" + _ALTITUDE
                                     + r"(?: above (?:home|the launch point))?", text):
@@ -177,7 +200,7 @@ def grounded_calls(instruction, places, areas, *, aliases=None, paraphrases=Fals
             result.append(FunctionCall("survey_area", name))
         elif re.fullmatch(r"hold(?: position| this spot)?|hover(?: here| in place)?|stay right here|remain at this position|maintain your current position", text):
             result.append(FunctionCall("hold"))
-        elif re.fullmatch(r"(?:return (?:to launch|home)|go back to (?:launch|the launch point)|initiate return to launch)(?: now)?", text):
+        elif re.fullmatch(r"(?:return (?:to launch|home)|go back (?:home|to (?:launch|the launch point))|come back|initiate return to launch)(?: now)?", text):
             result.append(FunctionCall("rtl"))
         elif re.fullmatch(r"land(?: now| here| the drone| at your current position)?|touch down(?: here)?|begin the landing", text):
             result.append(FunctionCall("land"))
@@ -326,6 +349,8 @@ class FunctionPlanner:
             words = self._without_labels(clause, mentions)
             if _TAKEOFF_OR_ALTITUDE.search(_LAUNCH_LOCATION.sub("", words)):
                 raise FlightRejected("Takeoff and altitude require an explicit rule-parsed first action")
+            if re.search(_RELATIVE + r"\b", words):
+                raise FlightRejected("Relative movement requires one explicit direction and a distance with units")
             if _UNSUPPORTED_ACTION.search(words) or re.search(r"\d", words):
                 raise FlightRejected("Every part must be supported. An extra action or numeric control is unsupported")
             if len(mentions) > 1 or (mentions and len(labels[mentions[0][0]]) != 1):
@@ -340,6 +365,8 @@ class FunctionPlanner:
         proposal = self.validate(decode_response(propose(tail, non_takeoff=True)))
         if any(call.name == "takeoff" for call in proposal):
             raise FlightRejected("The model cannot propose an unparsed takeoff")
+        if any(call.name == "move_relative" for call in proposal):
+            raise FlightRejected("Relative movement only uses the distance and direction parsed from the request")
         if len(proposal) != len(evidence):
             raise FlightRejected("Model proposal does not cover every explicit step")
         for index, (call, (words, destinations)) in enumerate(zip(proposal, evidence)):

@@ -135,6 +135,26 @@ def telemetry_loss(adapter, handler):
     until(lambda: ground(adapter), handler.manager.tick, "disarm after telemetry-loss LAND", 45)
 
 
+def relative_flight(adapter, handler):
+    takeoff(handler, adapter)
+    t = adapter.telemetry
+    until(lambda: abs(t.altitude_m - 5) < 0.15 and t.heading_deg is not None,
+          handler.manager.tick, "stable altitude and heading")
+    for instruction in ("move right 4 m", "move up 3 m"):
+        plan = handler.submit(instruction)
+        print(plan.describe(), flush=True)
+        handler.confirm()
+        until(lambda: handler.manager.active is None, handler.manager.tick, instruction, 50)
+        assert handler.manager.recovery is None
+        step = plan.steps[-1]
+        horizontal = t.position.distance(step.point)
+        vertical = abs(t.altitude_m - step.altitude_m)
+        assert horizontal <= 0.45 and vertical <= 0.3
+        print(f"PASS {instruction}: horizontal error {horizontal:.2f} m, altitude error {vertical:.2f} m", flush=True)
+    handler.submit("land")
+    until(lambda: ground(adapter), handler.manager.tick, "disarm after relative movement", 50)
+
+
 def native_fence(adapter, handler, set_parameter=set_sim_parameter, fence_parameter="FENCE_ALT_MAX"):
     takeoff(handler, adapter, altitude=13)
     set_parameter(adapter, fence_parameter, 10)
@@ -381,7 +401,8 @@ def run(binary, name, port, slm_port=None):
                     ready(adapter)
                     handler = CommandHandler(FlightManager(adapter, FlightSettings.load(PLACES)))
                     adapter.require_failsafes(handler.manager.settings)
-                    {"flight": flight, "telemetry": telemetry_loss, "fence": native_fence, "battery": low_battery}[name](adapter, handler)
+                    {"flight": flight, "telemetry": telemetry_loss, "fence": native_fence,
+                     "battery": low_battery, "relative": relative_flight}[name](adapter, handler)
             except BaseException:
                 if adapter is not None:
                     print(f"TELEMETRY {adapter.telemetry}; PARAMETERS {adapter.parameters}", flush=True)
@@ -397,7 +418,7 @@ def run(binary, name, port, slm_port=None):
 def run_px4(port, listener, scenarios):
     from dronepy.flight.px4 import PX4SITL
 
-    common = {"flight": flight, "telemetry": telemetry_loss, "battery": px4_low_battery}
+    common = {"flight": flight, "telemetry": telemetry_loss, "battery": px4_low_battery, "relative": relative_flight}
     for scenario in scenarios:
         if scenario in {"crash", "cli"}:
             with tempfile.TemporaryDirectory(prefix="dronepy-px4-") as temporary:
@@ -436,7 +457,7 @@ def main():
     parser.add_argument("--port", type=int, default=25763)
     parser.add_argument("--slm-port", type=int, help="Use the local model server for the CLI scenario")
     available = ("flight", "telemetry", "crash", "fence", "battery", "cli")
-    parser.add_argument("--scenario", choices=available, action="append")
+    parser.add_argument("--scenario", choices=(*available, "relative"), action="append")
     args = parser.parse_args()
     if args.child:
         crash_child(int(args.child[0]), Path(args.child[1]), args.px4_listener)

@@ -61,7 +61,7 @@ def run_simulator(adapter, settings, first_instruction=None, slm_port=None):
             commands.put(None)
 
     try:
-        print("SITL ready. Commands include takeoff, go to NAME, survey NAME, stop, land and rtl.")
+        print("SITL ready. Commands include takeoff, go to NAME, survey NAME, move forward 3 m, stop, land and rtl.")
         if first_instruction is not None:
             commands.put(first_instruction)
         Thread(target=read_commands, daemon=True).start()

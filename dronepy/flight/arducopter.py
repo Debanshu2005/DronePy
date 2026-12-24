@@ -151,6 +151,7 @@ class ArduCopterSITL:
             t.position = self._point(message.lat, message.lon)
             t.altitude_m = message.relative_alt / 1000
             t.received["position"] = now
+            t.record_mavlink_heading(message.hdg, now)
         elif kind == "GPS_RAW_INT":
             t.gps_fix = message.fix_type
             t.received["gps"] = now

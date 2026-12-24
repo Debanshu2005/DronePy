@@ -316,6 +316,7 @@ class PX4SITL:
             t.position = ArduCopterSITL._point(message.lat, message.lon)
             t.altitude_m = message.relative_alt / 1000
             t.received["position"] = now
+            t.record_mavlink_heading(message.hdg, now)
         elif kind == "HOME_POSITION":
             t.home = ArduCopterSITL._point(message.latitude, message.longitude)
             t.home_confirmed = t.home is not None

@@ -6,7 +6,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .command_handler import FlightRejected, FunctionCall, unique_object
+from .command_handler import RELATIVE_DIRECTIONS, RELATIVE_DISTANCE, FlightRejected, FunctionCall, RelativeMove, unique_object
 from .backend import FlightBackend
 
 
@@ -32,6 +32,14 @@ class Point:
         delta_lon = math.radians(other.longitude - self.longitude)
         a = math.sin((lat2 - lat1) / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin(delta_lon / 2) ** 2
         return 12_742_000 * math.asin(math.sqrt(min(1.0, a)))
+
+    def offset(self, bearing_deg, distance_m):
+        lat, lon, bearing = map(math.radians, (self.latitude, self.longitude, bearing_deg))
+        angle = distance_m / 6_371_000
+        next_lat = math.asin(math.sin(lat) * math.cos(angle) + math.cos(lat) * math.sin(angle) * math.cos(bearing))
+        next_lon = lon + math.atan2(math.sin(bearing) * math.sin(angle) * math.cos(lat),
+                                    math.cos(angle) - math.sin(lat) * math.sin(next_lat))
+        return Point(math.degrees(next_lat), (math.degrees(next_lon) + 180) % 360 - 180)
 
 
 @dataclass(frozen=True)
@@ -118,9 +126,33 @@ class Telemetry:
     mode: str = "UNKNOWN"
     fence_breached: bool = False
     received: dict[str, float] = field(default_factory=dict)
+    heading_deg: float | None = None
 
     def fresh(self, now, *fields):
         return all(0 <= now - self.received.get(name, -math.inf) <= 3.0 for name in fields)
+
+    def record_mavlink_heading(self, centidegrees, now):
+        self.heading_deg = centidegrees / 100 if 0 <= centidegrees < 36_000 else None
+        self.received["heading"] = now
+
+
+@dataclass(frozen=True)
+class RelativeOrigin:
+    point: Point
+    altitude_m: float
+    heading_deg: float
+
+    @classmethod
+    def from_telemetry(cls, telemetry, now):
+        heading = telemetry.heading_deg
+        if heading is None or not 0 <= heading < 360 or not telemetry.fresh(now, "heading"):
+            raise FlightRejected("Relative movement requires a fresh vehicle heading")
+        return cls(telemetry.position, telemetry.altitude_m, heading)
+
+    def verify(self, current):
+        turn = abs((current.heading_deg - self.heading_deg + 180) % 360 - 180)
+        if self.point.distance(current.point) > 0.35 or abs(current.altitude_m - self.altitude_m) > 0.25 or turn > 5:
+            raise FlightRejected("Vehicle moved or turned since the relative preview. Request a new preview.")
 
 
 @dataclass(frozen=True)
@@ -128,6 +160,7 @@ class Step:
     action: str
     point: Point | None = None
     altitude_m: float | None = None
+    relative_origin: RelativeOrigin | None = None
 
 
 @dataclass(frozen=True)
@@ -150,8 +183,14 @@ class FlightPlan:
             "land": "Land at the current location.",
         }
         names = labels or {}
-        lines = [f"{number}. {actions[call.name].format(name=names.get(call.argument, repr(call.argument)))}"
-                 for number, call in enumerate(self.calls, 1)]
+        lines = []
+        for number, call in enumerate(self.calls, 1):
+            if call.name == "move_relative":
+                move = call.argument
+                description = f"Move {move.direction} {move.distance_m:g} metres from the current heading and position."
+            else:
+                description = actions[call.name].format(name=names.get(call.argument, repr(call.argument)))
+            lines.append(f"{number}. {description}")
         lines.append(f"Safety estimate including return to home is {self.distance_m:.1f} metres "
                      f"and requires at least {self.battery_required_percent:.1f}% battery.")
         return "\n".join(lines)
@@ -170,7 +209,7 @@ class FlightManager:
         self.recovery = None
         self.approved_home = None
 
-    def prepare(self, calls):
+    def prepare(self, calls, *, relative_origin=None):
         if self.recovery or self.active or self.remaining:
             raise FlightRejected("A flight or recovery is already in progress")
         self.adapter.poll()
@@ -183,7 +222,7 @@ class FlightManager:
         planned_home = t.home if t.armed else t.position
         if t.armed and (not airborne or t.mode not in {"GUIDED", "BRAKE", "LOITER"}):
             raise FlightRejected("Vehicle is armed in a state that cannot start a new flight plan")
-        if airborne and t.mode != "GUIDED" and calls[0].name in {"goto_place", "survey_area"}:
+        if airborne and t.mode != "GUIDED" and calls[0].name in {"goto_place", "survey_area", "move_relative"}:
             steps.append(Step("guided"))
         for index, call in enumerate(calls):
             if call.name == "takeoff":
@@ -196,6 +235,13 @@ class FlightManager:
                 airborne = True
             elif not airborne:
                 raise FlightRejected(f"{call.name} requires an airborne vehicle")
+            elif call.name == "move_relative":
+                if index != 0 or any(item.name not in {"hold", "land", "rtl"} for item in calls[1:]):
+                    raise FlightRejected("Preview relative movement separately from other navigation")
+                current = RelativeOrigin.from_telemetry(t, self.clock())
+                origin = relative_origin or current
+                origin.verify(current)
+                steps.append(self._relative_step(call.argument, origin))
             elif call.name == "goto_place":
                 point = self.settings.places.get(call.argument)
                 if point is None:
@@ -220,11 +266,33 @@ class FlightManager:
             raise FlightRejected("Flight route extends outside the geofence")
         if any(abs(a.longitude - b.longitude) >= 180 for a, b in zip(points, points[1:])):
             raise FlightRejected("Flight route crosses the antimeridian")
-        distance = sum(a.distance(b) for a, b in zip(points, points[1:]))
+        distance = self._route_distance(points, steps)
         required = self._battery_required(distance)
         if t.battery_percent < required:
             raise FlightRejected(f"Round trip needs {required:.1f}% battery including reserve")
         return FlightPlan(calls, tuple(steps), planned_home, distance, required)
+
+    def _relative_step(self, move, origin):
+        if not isinstance(move, RelativeMove) or move.direction not in RELATIVE_DIRECTIONS:
+            raise FlightRejected("Invalid relative direction")
+        distance = _number(move.distance_m, RELATIVE_DISTANCE["minimum"], RELATIVE_DISTANCE["maximum"])
+        bearing = {"forward": 0, "right": 90, "backward": 180, "left": -90}.get(move.direction)
+        point = origin.point if bearing is None else origin.point.offset(origin.heading_deg + bearing, distance)
+        altitude = origin.altitude_m
+        if move.direction == "up":
+            altitude += distance
+        elif move.direction == "down":
+            altitude -= distance
+        if not 2 <= altitude <= self.settings.max_altitude_m:
+            raise FlightRejected("Relative target altitude is outside configured limits")
+        return Step("goto", point, altitude, origin)
+
+    @staticmethod
+    def _route_distance(points, steps):
+        horizontal = sum(a.distance(b) for a, b in zip(points, points[1:]))
+        vertical = sum(2 * abs(step.altitude_m - step.relative_origin.altitude_m)
+                       for step in steps if step.relative_origin is not None)
+        return horizontal + vertical
 
     def _battery_required(self, distance):
         return (self.settings.battery_reserve_percent + self.settings.takeoff_landing_percent
@@ -249,7 +317,8 @@ class FlightManager:
         return t
 
     def start(self, plan):
-        current = self.prepare(plan.calls)
+        origin = next((step.relative_origin for step in plan.steps if step.relative_origin is not None), None)
+        current = self.prepare(plan.calls, relative_origin=origin)
         if current.home.distance(plan.home) > 1.0 or current.steps != plan.steps:
             raise FlightRejected("Flight plan changed. Request a new preview")
         self.remaining = list(plan.steps)
@@ -300,12 +369,20 @@ class FlightManager:
             return
         step = self.remaining.pop(0)
         t = self.adapter.telemetry
+        if step.relative_origin is not None:
+            try:
+                step.relative_origin.verify(RelativeOrigin.from_telemetry(self._validate_safety_gate(), self.clock()))
+            except FlightRejected as exc:
+                self.remaining.clear()
+                self.active = None
+                self.report(str(exc))
+                return
         if step.point is not None:
             points = [t.position, step.point, *(item.point for item in self.remaining if item.point is not None), t.home]
             if any(t.home.distance(point) > self.settings.radius_m for point in points):
                 self._recover("land", "Remaining flight route is outside the geofence. Requesting LAND")
                 return
-            distance = sum(a.distance(b) for a, b in zip(points, points[1:]))
+            distance = self._route_distance(points, (step, *self.remaining))
             if t.battery_percent < self._battery_required(distance):
                 self._recover("rtl" if not self._rtl_problem() else "land", "Battery is too low for the remaining round trip")
                 return
@@ -398,6 +475,8 @@ class FlightManager:
             if reached and self.approved_home.distance(t.home) > 1.0:
                 self._recover("land", "Home moved after arming. Requesting LAND")
                 return
+        elif step.relative_origin is not None:
+            reached = abs(t.altitude_m - step.altitude_m) <= 0.3 and t.position.distance(step.point) <= 0.45
         else:
             reached = abs(t.altitude_m - step.altitude_m) <= 0.7
             if step.point is not None:

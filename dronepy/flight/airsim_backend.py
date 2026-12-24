@@ -120,6 +120,8 @@ class AirSimSITL:
                 t.armed = False
             t.altitude_m = self._home_z - z
             t.position = self._point(state.gps_location)
+            t.heading_deg = self._heading(getattr(state.kinematics_estimated, "orientation", None))
+            t.received["heading"] = now
             t.gps_fix = int(gps.gnss.fix_type) if gps.is_valid else 0
             t.position_ok = t.gps_fix >= 3 and t.position is not None
             t.home_confirmed = self._ground_seen and t.home is not None
@@ -152,6 +154,20 @@ class AirSimSITL:
         if -90 <= geo.latitude <= 90 and -180 <= geo.longitude <= 180:
             return Point(geo.latitude, geo.longitude)
         return None
+
+    @staticmethod
+    def _heading(orientation):
+        if orientation is None:
+            return None
+        x, y, z, w = (orientation.x_val, orientation.y_val, orientation.z_val, orientation.w_val)
+        norm = x*x + y*y + z*z + w*w
+        if not math.isfinite(norm) or not 0.9 <= norm <= 1.1:
+            return None
+        north = norm - 2 * (y*y + z*z)
+        east = 2 * (w*z + x*y)
+        if math.hypot(north, east) < 1e-6:
+            return None
+        return math.degrees(math.atan2(east, north)) % 360
 
     def command(self, step):
         from dronepy.vendor import droneswarm
