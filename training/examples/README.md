@@ -35,4 +35,3 @@ Good next additions:
 Add independently authored examples to `function_calls_human.jsonl`, one JSON object per line with `instruction`, `places`, `areas`, and `response`. An optional `aliases` object maps each alias to a listed canonical name under `places` or `areas`. Use `{"calls":[]}` for an unsupported request. Keep measured takeoff values in the instruction and leave takeoff arguments empty. A movement label has `direction` and `distance_m`; the flight rules independently extract both from the operator's wording and use those values for flight.
 
 With the human file empty, the audit reported 4,600 rows, with 4,035 training and 565 checkpoint-validation rows. The normalized sentence patterns were disjoint (339 training, 42 validation). The normalized commands had zero exact overlap with the reserved review, development, holdout and V1 final cases. Drafts matching `training/function_call_final*_draft.jsonl` are also reserved when they exist.
-
