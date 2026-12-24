@@ -9,9 +9,11 @@ from ..flight.command_handler import (
 )
 
 
-def output_schema(places, areas):
+def output_schema(places, areas, *, include_takeoff=True):
     variants = []
     for name, schema in FUNCTION_SCHEMAS.items():
+        if name == "takeoff" and not include_takeoff:
+            continue
         arguments = json.loads(json.dumps(schema))
         if name == "takeoff":
             arguments["properties"] = {}
@@ -67,6 +69,27 @@ _CONDITION = re.compile(r"\b(?:if|unless|until|whenever|once|when|wherever|provi
                         r"before|after|while|tomorrow|every|in case|as long as|as soon as|on condition|only|"
                         r"barring|depending on|subject to|in the event|except)\b")
 _SCHEDULE = re.compile(r"^(?:at|on|upon)\b|\b(?:at|on)\s+(?:(?:the|my|your|next|first|second)\s+)+(?:signal|cue|whistle|count|bell)\b")
+_SEQUENCE = re.compile(r"\s*[,;]\s*then\s+|\s+(?:and then|then)\s+|\s*;\s*")
+_WAIT_FOR_CUE = re.compile(
+    r"\b(?:wait(?:ing)?|await(?:ing)?|delay(?:ed|ing)?|cues?)\b"
+    r"|\b(?:on|at|for|pending)\s+(?:(?:the|my|your|our|a|an|next|first|second)\s+)*"
+    r"(?:go[- ]ahead|green light|clearance|signal|command|word|whistle|bell|permission|authorization)\b"
+)
+_LOW_LEVEL_CONTROL = re.compile(r"\b(?:motors?|rotors?|propellers?|actuators?|throttle|rpm|pwm|escs?)\b")
+_MODEL_SEPARATOR = re.compile(
+    r"\s*[,;]\s*(?:(?:and\s+)?(?:then|next|finally)\s+|and\s+)?"
+    r"|\s+(?:and(?:\s+(?:then|next|finally))?|then|followed by)\s+|\.\s+"
+)
+_MODEL_GOTO = (rf"(?:{_GOTO}|make (?:a|the) flight to|bring (?:the (?:drone|aircraft)|it) to|"
+               r"i (?:want|need) (?:the (?:drone|aircraft)|it) to end up at)")
+_MODEL_SURVEY = (rf"(?:{_SURVEY}|(?:begin|start|commence|conduct|run|perform|fly) (?:a|the) "
+                 r"(?:(?:saved|stored|planned) )?survey (?:at|over|of|for))")
+_LAUNCH_LOCATION = re.compile(r"\b(?:launch|take[ -]?off) (?:point|pad|position|site|spot|location)\b"
+                              r"|\b(?:return[- ]to[- ]|back to (?:the )?)launch\b")
+_TAKEOFF_OR_ALTITUDE = re.compile(
+    r"\b(?:take[ -]?off|tak(?:ing|e|es|en) off|took off|launch(?:ing|ed)?|lift[ -]?off|lifting off|"
+    r"airborne|climb(?:ing)?|ascend(?:ing)?|rise|altitude|height)\b|\b" + _ALTITUDE + r"\b"
+)
 
 
 def screen_instruction(instruction):
@@ -83,16 +106,36 @@ def screen_instruction(instruction):
         raise FlightRejected("Conditional or scheduled flight instructions are rejected")
 
 
-def grounded_calls(instruction, places, areas, *, aliases=None, paraphrases=False):
+def _model_segments(text, labels):
+    # A connector inside a saved name is part of the name, not a new action.
+    names = sorted({label.casefold() for label in labels}, key=lambda label: (-len(label), label))
+    name_pattern = r"(?<!\w)(?:" + "|".join(map(re.escape, names)) + r")(?!\w)"
+    name_spans = [match.span() for match in re.finditer(name_pattern, text)] if names else []
+    offset = 0
+    for match in _MODEL_SEPARATOR.finditer(text):
+        if any(start < match.end() and end > match.start() for start, end in name_spans):
+            continue
+        yield text[offset:match.start()]
+        offset = match.end()
+    yield text[offset:]
+
+
+def grounded_calls(instruction, places, areas, *, aliases=None, paraphrases=False, model_coverage=False):
     """Accept the subset that can be independently tied to complete user phrases."""
     source = instruction.strip().casefold().replace("’", "'")
     if not source or len(source) > 1000 or "?" in source:
         return ()
-    segments = re.split(r"\s*[,;]\s*then\s+|\s+(?:and then|then)\s+|\s*;\s*", source.rstrip(".!"))
+    aliases = aliases or {}
+    source = source.rstrip(".!")
+    if model_coverage:
+        labels = (*places, *areas, *aliases.get("places", {}), *aliases.get("areas", {}))
+        segments = tuple(_model_segments(source, labels))
+    else:
+        segments = _SEQUENCE.split(source)
     if not 1 <= len(segments) <= 8:
         return ()
     result = []
-    aliases = aliases or {}
+    goto, survey = (_MODEL_GOTO, _MODEL_SURVEY) if model_coverage else (_GOTO, _SURVEY)
     for segment in segments:
         text = re.sub(r"^(?:please |i want you to |i need you to )", "", segment.strip())
         if re.fullmatch(_TAKEOFF + r"(?: now)?", text):
@@ -103,12 +146,12 @@ def grounded_calls(instruction, places, areas, *, aliases=None, paraphrases=Fals
             if not 2 <= value <= 120:
                 raise FlightRejected("Requested takeoff altitude is outside supported limits")
             result.append(FunctionCall("takeoff", round(value, 4)))
-        elif match := re.fullmatch(_GOTO + r" (.+)", text):
+        elif match := re.fullmatch(goto + r" (.+)", text):
             name = _saved_name(match[1], places, aliases.get("places", {}))
             if name is None:
                 return ()
             result.append(FunctionCall("goto_place", name))
-        elif match := re.fullmatch(_SURVEY + r" (.+)", text):
+        elif match := re.fullmatch(survey + r" (.+)", text):
             name = _saved_name(match[1], areas, aliases.get("areas", {}))
             if name is None:
                 return ()
@@ -168,11 +211,16 @@ class FunctionPlanner:
         self.max_altitude_m = max_altitude_m
         self.aliases = aliases or {}
 
-    def propose(self, instruction):
+    def propose(self, instruction, *, non_takeoff=False):
         prompt = build_function_prompt(instruction, self.places, self.areas)
         if self.aliases:
             prompt = f"Saved aliases (alias to canonical name): {json.dumps(self.aliases)}\n" + prompt
-        return self.completion(prompt, self.schema)
+        schema = self.schema
+        if non_takeoff:
+            prompt = ("Takeoff and altitude changes are unavailable for this request. "
+                      "If any requested action is unavailable, reject the entire request.\n" + prompt)
+            schema = output_schema(self.places, self.areas, include_takeoff=False)
+        return self.completion(prompt, schema)
 
     def validate(self, calls):
         if not calls:
@@ -186,13 +234,21 @@ class FunctionPlanner:
                 raise FlightRejected("Takeoff altitude is outside configured limits")
         return calls
 
-    def select(self, instruction, propose=None):
+    def select(self, instruction, propose=None, *, allow_unparsed_non_takeoff=False):
         screen_instruction(instruction)
+        if allow_unparsed_non_takeoff:
+            text = instruction.casefold()
+            if _WAIT_FOR_CUE.search(text):
+                raise FlightRejected("Waiting and cue-triggered flight instructions are rejected")
+            if _LOW_LEVEL_CONTROL.search(text):
+                raise FlightRejected("Low-level motor and throttle controls are unsupported")
         calls = grounded_calls(instruction, self.places, self.areas, aliases=self.aliases)
         if calls:
             return self.validate(calls), "grounded"
         requested = grounded_calls(instruction, self.places, self.areas, aliases=self.aliases, paraphrases=True)
         if not requested:
+            if allow_unparsed_non_takeoff and (self.completion is not None or propose is not None):
+                return self._select_unparsed_non_takeoff(instruction, propose or self.propose), "model"
             raise FlightRejected("Some wording is unsupported or an altitude is ambiguous. Restate the complete request.")
         requested = self.validate(requested)
         if self.completion is None and propose is None:
@@ -204,6 +260,23 @@ class FunctionPlanner:
         if proposal != comparable:
             raise FlightRejected("Model proposal does not cover the complete instruction")
         return requested, "model"
+
+    def _select_unparsed_non_takeoff(self, instruction, propose):
+        text = instruction.strip().casefold()
+        if _TAKEOFF_OR_ALTITUDE.search(_LAUNCH_LOCATION.sub("", text)):
+            raise FlightRejected("Takeoff and altitude require a complete instruction the rules can parse")
+        requested = grounded_calls(instruction, self.places, self.areas, aliases=self.aliases, paraphrases=True,
+                                   model_coverage=True)
+        if not requested:
+            raise FlightRejected("Every part of the instruction must map to one supported call with saved destinations")
+        proposal = self.validate(decode_response(propose(instruction, non_takeoff=True)))
+        if any(call.name == "takeoff" for call in proposal):
+            raise FlightRejected("The model cannot propose an unparsed takeoff")
+        if len(proposal) != len(requested):
+            raise FlightRejected("Model proposal does not cover every explicit step")
+        if proposal != requested:
+            raise FlightRejected("Model proposal changes a recognized step or saved destination")
+        return requested
 
     def __call__(self, instruction):
         calls, _ = self.select(instruction)

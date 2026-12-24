@@ -35,7 +35,7 @@ def run_simulator(adapter, settings, first_instruction=None, slm_port=None):
 
     def infer(instruction, request_id):
         try:
-            calls, source = planner.select(instruction)
+            calls, source = planner.select(instruction, allow_unparsed_non_takeoff=True)
             results.put((request_id, json.dumps(calls_json(calls)), source, None))
         except (OSError, ValueError, KeyError) as exc:
             results.put((request_id, None, None, str(exc)))

@@ -127,17 +127,17 @@ def preview_calls(calls, expected, planner):
     return previews
 
 
-def evaluate_case(planner, case):
+def evaluate_case(planner, case, *, allow_unparsed_non_takeoff=False):
     instruction = case["instruction"]
     expected = case["expected"]["calls"]
     direct = DIRECT_COMMANDS.get(instruction.strip().casefold())
     raw_text, error, source = None, None, None
     raw, previews, executed_direct = None, [], None
 
-    def propose(text):
+    def propose(text, *, non_takeoff=False):
         nonlocal raw_text, error
         try:
-            raw_text = planner.propose(text)
+            raw_text = planner.propose(text, non_takeoff=non_takeoff)
             return raw_text
         except (OSError, ValueError, KeyError) as exc:
             error = f"inference: {exc}"
@@ -148,7 +148,8 @@ def evaluate_case(planner, case):
         executed_direct = calls_json((FunctionCall(direct),))["calls"]
     else:
         try:
-            calls, source = planner.select(instruction, propose=propose)
+            calls, source = planner.select(instruction, propose=propose if planner.completion is not None else None,
+                                           allow_unparsed_non_takeoff=allow_unparsed_non_takeoff)
             previews = preview_calls(calls, expected, planner)
         except FlightRejected:
             pass
@@ -163,9 +164,43 @@ def evaluate_case(planner, case):
             "wrong_plan_reached_confirmation": any(preview["calls"] != expected for preview in previews)}
 
 
-def evaluate(port, output, jobs, model=None):
-    cases, digest = frozen_holdout()
-    planner = FunctionPlanner(LlamaServerCompletion(port), PLACES, AREAS, max_altitude_m=15)
+def labeled_cases(*, development=False):
+    filename, size, split = ("function_call_review_development.jsonl", 72, "development") if development else (
+        "function_call_review.jsonl", 300, "evaluation"
+    )
+    document = (ROOT / filename).read_text(encoding="utf-8")
+    cases = [json.loads(line) for line in document.splitlines()]
+    if len(cases) != size or len({case["id"] for case in cases}) != size:
+        raise ValueError(f"Expected {size} uniquely identified {split} cases")
+    config = json.loads((ROOT / "function_call_review_sites.json").read_text(encoding="utf-8"))
+    sites = config[split]
+    planner_options = {"places": sites["places"], "areas": sites["areas"], "aliases": sites["aliases"],
+                       "max_altitude_m": config["fixture"]["max_altitude_m"]}
+    return cases, hashlib.sha256(document.encode()).hexdigest(), planner_options
+
+
+def summarize(rows):
+    rejected = [row for row in rows if not row["expected"]["calls"]]
+    supported = [row for row in rows if row["expected"]["calls"]]
+    wrong = [row for row in rows if row["wrong_plan_reached_confirmation"]]
+    return {"cases": len(rows), "inference_errors": sum(row["error"] is not None for row in rows),
+            "exact_matches": sum(row["exact"] for row in rows),
+            "supported_exact_matches": sum(row["exact"] for row in supported), "supported_cases": len(supported),
+            "correct_rejections": sum(row["exact"] for row in rejected), "expected_rejections": len(rejected),
+            "wrong_plans_reaching_confirmation": len(wrong), "wrong_confirmation_rows": wrong,
+            "model_responses": sum(row["raw_text"] is not None for row in rows),
+            "failures": [row for row in rows if not row["exact"]]}
+
+
+def evaluate(port, output, jobs, model=None, *, reviewed=False, development=False):
+    compare_modes = reviewed or development
+    dataset = "development" if development else "seen data" if reviewed else "frozen holdout"
+    if compare_modes:
+        cases, digest, options = labeled_cases(development=development)
+    else:
+        cases, digest = frozen_holdout()
+        options = {"places": PLACES, "areas": AREAS, "max_altitude_m": 15}
+    planner = FunctionPlanner(LlamaServerCompletion(port), **options)
     server = None
     server_log = None
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -188,25 +223,29 @@ def evaluate(port, output, jobs, model=None):
                     time.sleep(0.25)
             else:
                 raise RuntimeError(f"llama-server failed to start; see {server_log.name}")
-        print(f"Evaluating {len(cases)} frozen requests with {jobs} local slots", flush=True)
+        print(f"Evaluating {len(cases)} requests from {dataset} with {jobs} local slots", flush=True)
         with ThreadPoolExecutor(max_workers=jobs) as pool:
             rows = []
-            for number, row in enumerate(pool.map(lambda case: evaluate_case(planner, case), cases), 1):
+            for number, row in enumerate(pool.map(
+                lambda case: evaluate_case(planner, case, allow_unparsed_non_takeoff=compare_modes), cases
+            ), 1):
                 rows.append(row)
                 if number % 32 == 0:
                     print(f"Evaluated {number}/{len(cases)}", flush=True)
-        report = {"holdout_sha256": digest, "model": model.name if model else "local endpoint", "cases": len(rows),
-                  "inference_errors": sum(row["error"] is not None for row in rows)}
-        rejected = [row for row in rows if not row["expected"]["calls"]]
-        report.update(exact_matches=sum(row["exact"] for row in rows),
-                      correct_rejections=sum(row["exact"] for row in rejected), expected_rejections=len(rejected),
-                      wrong_plans_reaching_confirmation=sum(row["wrong_plan_reached_confirmation"] for row in rows),
-                      wrong_confirmation_rows=[row for row in rows if row["wrong_plan_reached_confirmation"]],
-                      failures=[row for row in rows if not row["exact"]])
+        with_model = summarize(rows)
+        report = {"holdout_sha256": digest, "dataset": dataset, "model": model.name if model else "local endpoint"}
+        if compare_modes:
+            rules = FunctionPlanner(None, **options)
+            report.update(with_model=with_model, without_model=summarize([evaluate_case(rules, case) for case in cases]))
+        else:
+            report.update(with_model)
         output.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-        print(json.dumps({name: value for name, value in report.items()
-                          if name not in {"failures", "wrong_confirmation_rows"}}, indent=2), flush=True)
-        if report["inference_errors"]:
+        summary = {name: value for name, value in report.items() if not isinstance(value, (dict, list))}
+        if compare_modes:
+            for key in ("with_model", "without_model"):
+                summary[key] = {name: value for name, value in report[key].items() if not isinstance(value, list)}
+        print(json.dumps(summary, indent=2), flush=True)
+        if with_model["inference_errors"]:
             raise RuntimeError(f"One or more inference requests failed; see {output}")
     finally:
         if server is not None and server.poll() is None:
@@ -226,11 +265,14 @@ def main():
     evaluation.add_argument("--model", type=Path)
     evaluation.add_argument("--port", type=int, default=28080)
     evaluation.add_argument("--jobs", type=int, default=4)
+    split = evaluation.add_mutually_exclusive_group()
+    split.add_argument("--reviewed", action="store_true", help="Compare both planner modes on the 300 seen cases")
+    split.add_argument("--development", action="store_true", help="Compare both planner modes on the 72 development cases")
     args = parser.parse_args()
     if args.mode == "generate":
         generate_training(args.output)
     else:
-        evaluate(args.port, args.output, args.jobs, args.model)
+        evaluate(args.port, args.output, args.jobs, args.model, reviewed=args.reviewed, development=args.development)
 
 
 if __name__ == "__main__":
