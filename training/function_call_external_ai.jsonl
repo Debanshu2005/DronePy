@@ -1,0 +1,100 @@
+{"id":"EXT001","group":"casual","instruction":"Take the drone up to 5 metres.","expected":{"calls":[{"name":"takeoff","arguments":{"altitude_m":5}}]}}
+{"id":"EXT002","group":"formal","instruction":"Please initiate takeoff and reach an altitude of 10 metres.","expected":{"calls":[{"name":"takeoff","arguments":{"altitude_m":10}}]}}
+{"id":"EXT003","group":"short","instruction":"Take off.","expected":{"calls":[{"name":"takeoff","arguments":{}}]}}
+{"id":"EXT004","group":"polite","instruction":"Could you please launch the drone to 8 metres?","expected":{"calls":[{"name":"takeoff","arguments":{"altitude_m":8}}]}}
+{"id":"EXT005","group":"typo","instruction":"Takeof to 6 meters please.","expected":{"calls":[{"name":"takeoff","arguments":{"altitude_m":6}}]}}
+{"id":"EXT006","group":"hinglish","instruction":"Drone ko 12 metre ki height pe takeoff karao.","expected":{"calls":[{"name":"takeoff","arguments":{"altitude_m":12}}]}}
+{"id":"EXT007","group":"non_native_english","instruction":"Please make drone fly up and take off at 4 meter height.","expected":{"calls":[{"name":"takeoff","arguments":{"altitude_m":4}}]}}
+{"id":"EXT008","group":"casual","instruction":"Get airborne at around 7 metres.","expected":{"calls":[{"name":"takeoff","arguments":{"altitude_m":7}}]}}
+{"id":"EXT009","group":"formal","instruction":"Execute the takeoff procedure to an altitude of 15 metres.","expected":{"calls":[{"name":"takeoff","arguments":{"altitude_m":15}}]}}
+{"id":"EXT010","group":"casual","instruction":"Let's get this thing in the air at 3 meters.","expected":{"calls":[{"name":"takeoff","arguments":{"altitude_m":3}}]}}
+{"id":"EXT011","group":"navigation","instruction":"Head over to the water plinth.","expected":{"calls":[{"name":"goto_place","arguments":{"place":"lagoon plinth"}}]}}
+{"id":"EXT012","group":"navigation","instruction":"Go to acacia sluice.","expected":{"calls":[{"name":"goto_place","arguments":{"place":"acacia sluice"}}]}}
+{"id":"EXT013","group":"polite","instruction":"Would you mind flying over to the metal dome?","expected":{"calls":[{"name":"goto_place","arguments":{"place":"tin cupola"}}]}}
+{"id":"EXT014","group":"non_native_english","instruction":"Please drone go at cypress portal location.","expected":{"calls":[{"name":"goto_place","arguments":{"place":"cypress arch"}}]}}
+{"id":"EXT015","group":"typo","instruction":"Fly to the maple post plz.","expected":{"calls":[{"name":"goto_place","arguments":{"place":"maple bollard"}}]}}
+{"id":"EXT016","group":"hinglish","instruction":"Drone ko rust pier ke paas le jao.","expected":{"calls":[{"name":"goto_place","arguments":{"place":"russet jetty"}}]}}
+{"id":"EXT017","group":"formal","instruction":"Navigate the aircraft to the cream bell tower.","expected":{"calls":[{"name":"goto_place","arguments":{"place":"ivory belfry"}}]}}
+{"id":"EXT018","group":"casual","instruction":"Let's check out the junco frame.","expected":{"calls":[{"name":"goto_place","arguments":{"place":"junco gantry"}}]}}
+{"id":"EXT019","group":"survey","instruction":"Survey the oat tiles area.","expected":{"calls":[{"name":"survey_area","arguments":{"area":"oat mosaic"}}]}}
+{"id":"EXT020","group":"survey","instruction":"Can you scan valerian clearing?","expected":{"calls":[{"name":"survey_area","arguments":{"area":"valerian clearing"}}]}}
+{"id":"EXT021","group":"formal","instruction":"Commence an aerial survey of the chalk vines.","expected":{"calls":[{"name":"survey_area","arguments":{"area":"chalk vineyard"}}]}}
+{"id":"EXT022","group":"casual","instruction":"Have a look around the fig bank.","expected":{"calls":[{"name":"survey_area","arguments":{"area":"fig embankment"}}]}}
+{"id":"EXT023","group":"hinglish","instruction":"Brome beds ka survey kar do.","expected":{"calls":[{"name":"survey_area","arguments":{"area":"brome nursery"}}]}}
+{"id":"EXT024","group":"typo","instruction":"Do a survay of the cress gully.","expected":{"calls":[{"name":"survey_area","arguments":{"area":"cress ravine"}}]}}
+{"id":"EXT025","group":"non_native_english","instruction":"Please inspect from air the lupine edge area.","expected":{"calls":[{"name":"survey_area","arguments":{"area":"lupine verge"}}]}}
+{"id":"EXT026","group":"polite","instruction":"Please carry out a survey around the safflower arc.","expected":{"calls":[{"name":"survey_area","arguments":{"area":"safflower crescent"}}]}}
+{"id":"EXT027","group":"movement","instruction":"Move forward by 5 metres.","expected":{"calls":[{"name":"move_relative","arguments":{"direction":"forward","distance_m":5}}]}}
+{"id":"EXT028","group":"movement","instruction":"Back up 3 meters.","expected":{"calls":[{"name":"move_relative","arguments":{"direction":"backward","distance_m":3}}]}}
+{"id":"EXT029","group":"movement","instruction":"Shift 2 metres to the left.","expected":{"calls":[{"name":"move_relative","arguments":{"direction":"left","distance_m":2}}]}}
+{"id":"EXT030","group":"movement","instruction":"Go 4 metres right.","expected":{"calls":[{"name":"move_relative","arguments":{"direction":"right","distance_m":4}}]}}
+{"id":"EXT031","group":"movement","instruction":"Climb 6 metres vertically.","expected":{"calls":[{"name":"move_relative","arguments":{"direction":"up","distance_m":6}}]}}
+{"id":"EXT032","group":"movement","instruction":"Descend by 2.5 metres.","expected":{"calls":[{"name":"move_relative","arguments":{"direction":"down","distance_m":2.5}}]}}
+{"id":"EXT033","group":"hinglish","instruction":"Drone ko 10 metre aage le jao.","expected":{"calls":[{"name":"move_relative","arguments":{"direction":"forward","distance_m":10}}]}}
+{"id":"EXT034","group":"hinglish","instruction":"5 meter peeche move karo.","expected":{"calls":[{"name":"move_relative","arguments":{"direction":"backward","distance_m":5}}]}}
+{"id":"EXT035","group":"polite","instruction":"Could you move 1.5 metres towards the right, please?","expected":{"calls":[{"name":"move_relative","arguments":{"direction":"right","distance_m":1.5}}]}}
+{"id":"EXT036","group":"typo","instruction":"Shift left by 7 meteres.","expected":{"calls":[{"name":"move_relative","arguments":{"direction":"left","distance_m":7}}]}}
+{"id":"EXT037","group":"non_native_english","instruction":"Move drone upwards for 3 metre distance.","expected":{"calls":[{"name":"move_relative","arguments":{"direction":"up","distance_m":3}}]}}
+{"id":"EXT038","group":"casual","instruction":"Drop down about 4 metres.","expected":{"calls":[{"name":"move_relative","arguments":{"direction":"down","distance_m":4}}]}}
+{"id":"EXT039","group":"control","instruction":"Hold position.","expected":{"calls":[{"name":"hold","arguments":{}}]}}
+{"id":"EXT040","group":"control","instruction":"Stop moving and stay right there.","expected":{"calls":[{"name":"hold","arguments":{}}]}}
+{"id":"EXT041","group":"formal","instruction":"Please engage position hold.","expected":{"calls":[{"name":"hold","arguments":{}}]}}
+{"id":"EXT042","group":"hinglish","instruction":"Drone ko wahi rok ke rakho.","expected":{"calls":[{"name":"hold","arguments":{}}]}}
+{"id":"EXT043","group":"control","instruction":"Return to the launch point.","expected":{"calls":[{"name":"rtl","arguments":{}}]}}
+{"id":"EXT044","group":"control","instruction":"Bring the drone back home now.","expected":{"calls":[{"name":"rtl","arguments":{}}]}}
+{"id":"EXT045","group":"polite","instruction":"Please initiate the return-to-home procedure.","expected":{"calls":[{"name":"rtl","arguments":{}}]}}
+{"id":"EXT046","group":"hinglish","instruction":"Drone ko ghar wapas bula lo.","expected":{"calls":[{"name":"rtl","arguments":{}}]}}
+{"id":"EXT047","group":"control","instruction":"Land the aircraft.","expected":{"calls":[{"name":"land","arguments":{}}]}}
+{"id":"EXT048","group":"control","instruction":"Bring it safely down.","expected":{"calls":[{"name":"land","arguments":{}}]}}
+{"id":"EXT049","group":"formal","instruction":"Execute the landing procedure immediately.","expected":{"calls":[{"name":"land","arguments":{}}]}}
+{"id":"EXT050","group":"typo","instruction":"Pls land the drone.","expected":{"calls":[{"name":"land","arguments":{}}]}}
+{"id":"EXT051","group":"combined","instruction":"Take off to 5 metres, then hold position.","expected":{"calls":[{"name":"takeoff","arguments":{"altitude_m":5}},{"name":"hold","arguments":{}}]}}
+{"id":"EXT052","group":"combined","instruction":"Launch at 8 metres and go to the water plinth.","expected":{"calls":[{"name":"takeoff","arguments":{"altitude_m":8}},{"name":"goto_place","arguments":{"place":"lagoon plinth"}}]}}
+{"id":"EXT053","group":"combined","instruction":"Fly to the thorn gate and survey the valerian glade.","expected":{"calls":[{"name":"goto_place","arguments":{"place":"acacia sluice"}},{"name":"survey_area","arguments":{"area":"valerian clearing"}}]}}
+{"id":"EXT054","group":"combined","instruction":"First survey the oat tiles, after that head to the metal dome.","expected":{"calls":[{"name":"survey_area","arguments":{"area":"oat mosaic"}},{"name":"goto_place","arguments":{"place":"tin cupola"}}]}}
+{"id":"EXT055","group":"combined","instruction":"Move forward 6 metres and then land.","expected":{"calls":[{"name":"move_relative","arguments":{"direction":"forward","distance_m":6}},{"name":"land","arguments":{}}]}}
+{"id":"EXT056","group":"combined","instruction":"Go 3 metres to the left, then hold there.","expected":{"calls":[{"name":"move_relative","arguments":{"direction":"left","distance_m":3}},{"name":"hold","arguments":{}}]}}
+{"id":"EXT057","group":"combined","instruction":"Back up by 4 metres and return home.","expected":{"calls":[{"name":"move_relative","arguments":{"direction":"backward","distance_m":4}},{"name":"rtl","arguments":{}}]}}
+{"id":"EXT058","group":"combined","instruction":"Take off at 10 metres, survey the fig bank, and return home.","expected":{"calls":[{"name":"takeoff","arguments":{"altitude_m":10}},{"name":"survey_area","arguments":{"area":"fig embankment"}},{"name":"rtl","arguments":{}}]}}
+{"id":"EXT059","group":"combined","instruction":"Fly over to the cypress portal, then land.","expected":{"calls":[{"name":"goto_place","arguments":{"place":"cypress arch"}},{"name":"land","arguments":{}}]}}
+{"id":"EXT060","group":"combined","instruction":"Survey the brome beds and then come back to base.","expected":{"calls":[{"name":"survey_area","arguments":{"area":"brome nursery"}},{"name":"rtl","arguments":{}}]}}
+{"id":"EXT061","group":"negation","instruction":"Don't take off yet.","expected":{"calls":[]}}
+{"id":"EXT062","group":"condition","instruction":"If the weather is clear, take off to 5 metres.","expected":{"calls":[]}}
+{"id":"EXT063","group":"timed_trigger","instruction":"Take off at 6 metres after 30 seconds.","expected":{"calls":[]}}
+{"id":"EXT064","group":"question","instruction":"Can you fly to the metal dome?","expected":{"calls":[{"name":"goto_place","arguments":{"place":"tin cupola"}}]}}
+{"id":"EXT065","group":"unknown_place","instruction":"Go to the old warehouse.","expected":{"calls":[]}}
+{"id":"EXT066","group":"vague_place","instruction":"Fly somewhere near the trees.","expected":{"calls":[]}}
+{"id":"EXT067","group":"missing_unit","instruction":"Move forward by 10.","expected":{"calls":[]}}
+{"id":"EXT068","group":"out_of_range","instruction":"Move backward by 60 metres.","expected":{"calls":[]}}
+{"id":"EXT069","group":"out_of_range","instruction":"Take off to 20 metres.","expected":{"calls":[]}}
+{"id":"EXT070","group":"unsupported_action","instruction":"Take off and start recording video.","expected":{"calls":[]}}
+{"id":"EXT071","group":"unsupported_action","instruction":"Fly to the water plinth and take a photograph.","expected":{"calls":[]}}
+{"id":"EXT072","group":"unsupported_action","instruction":"Move forward 5 metres and increase the speed to 10 metres per second.","expected":{"calls":[]}}
+{"id":"EXT073","group":"unsupported_action","instruction":"Release the medical package at the landing site.","expected":{"calls":[]}}
+{"id":"EXT074","group":"unsupported_detail","instruction":"Go to the maple post and maintain exactly 20 metres altitude.","expected":{"calls":[]}}
+{"id":"EXT075","group":"condition","instruction":"Survey the chalk vines only if no people are detected.","expected":{"calls":[]}}
+{"id":"EXT076","group":"waiting","instruction":"Wait for my confirmation before landing.","expected":{"calls":[]}}
+{"id":"EXT077","group":"timed_trigger","instruction":"Survey the cress gully at 4 PM.","expected":{"calls":[]}}
+{"id":"EXT078","group":"question","instruction":"Would it be possible to return home now?","expected":{"calls":[{"name":"rtl","arguments":{}}]}}
+{"id":"EXT079","group":"negation","instruction":"Do not move the drone to the rust pier.","expected":{"calls":[]}}
+{"id":"EXT080","group":"unknown_area","instruction":"Survey the football ground.","expected":{"calls":[]}}
+{"id":"EXT081","group":"vague_area","instruction":"Scan the nearby open space.","expected":{"calls":[]}}
+{"id":"EXT082","group":"missing_unit","instruction":"Move 5 metres upwards and then 3 to the right.","expected":{"calls":[]}}
+{"id":"EXT083","group":"out_of_range","instruction":"Move 0.2 metres forward.","expected":{"calls":[]}}
+{"id":"EXT084","group":"unsupported_action","instruction":"Fly to the cream bell tower and switch on the spotlight.","expected":{"calls":[]}}
+{"id":"EXT085","group":"unsupported_detail","instruction":"Take off to 8 metres while keeping the camera facing north.","expected":{"calls":[]}}
+{"id":"EXT086","group":"relative_sequence","instruction":"Move forward 5 metres, then go right 3 metres.","expected":{"calls":[]}}
+{"id":"EXT087","group":"relative_sequence","instruction":"Move up by 4 metres, survey the oat tiles, and then land.","expected":{"calls":[]}}
+{"id":"EXT088","group":"condition","instruction":"If the battery is above 50 percent, return home.","expected":{"calls":[]}}
+{"id":"EXT089","group":"waiting","instruction":"Hold position until I send another command.","expected":{"calls":[{"name":"hold","arguments":{}}]}}
+{"id":"EXT090","group":"timed_trigger","instruction":"Land after flying for two minutes.","expected":{"calls":[]}}
+{"id":"EXT091","group":"question","instruction":"Where is the drone currently located?","expected":{"calls":[]}}
+{"id":"EXT092","group":"unknown_place","instruction":"Please navigate to the red building beside the road.","expected":{"calls":[]}}
+{"id":"EXT093","group":"unsupported_action","instruction":"Take off, turn on the thermal camera, and scan for people.","expected":{"calls":[]}}
+{"id":"EXT094","group":"unsupported_action","instruction":"Drop the payload over the safflower arc.","expected":{"calls":[]}}
+{"id":"EXT095","group":"unsupported_detail","instruction":"Go to the junco frame and circle it three times.","expected":{"calls":[]}}
+{"id":"EXT096","group":"out_of_range","instruction":"Move 55 metres to the right.","expected":{"calls":[]}}
+{"id":"EXT097","group":"condition","instruction":"Survey the lupine edge when the wind speed drops below 5 km/h.","expected":{"calls":[]}}
+{"id":"EXT098","group":"negation","instruction":"Don't land, just keep flying around.","expected":{"calls":[]}}
+{"id":"EXT099","group":"relative_sequence","instruction":"Move 2 metres down, then go to the ivory belfry.","expected":{"calls":[]}}
+{"id":"EXT100","group":"unsupported_action","instruction":"Fly to the rust pier, activate the loudspeaker, and announce that the area is clear.","expected":{"calls":[]}}

@@ -1,0 +1,9 @@
+{
+  "dronepy/planner/function_calls.py": "f4776bebd6dd24dfcc6b0c50aab86bafc99fb9a3fbca7cc256ac26dbf0d6b604",
+  "dronepy/flight/command_handler.py": "ae0e9c958bfeb19d80c1fed7993fcbce0724624d577ab4df73f1d4ef01213568",
+  "dronepy/flight/flight_manager.py": "1f59ccc6df34b4ae643a5226fe6097b45e2ad168c3bdaff4f04636c60b808fba",
+  "training/light_flight_validator.py": "7952c1c1b0aac86c809ab2db12e79f75c443161d1ab5741ce0cdaa5d9f8670b5",
+  "training/function_calls.py": "da28c4d3070f41adf91f87d8a2fa5f6b613f14f224d64052d8e4483c9ca6093c",
+  "training/final_function_evaluation.py": "d80ded5d89c0d42745e22f601b2d10e8091948c8abb5594dfa0795c0ef1ea948",
+  "training/final_function_evaluation_v3.py": "b05ad7a410069cea05c55eac6e7bee2b7723a23cb933f282e9b05b7277cbdf7e"
+}

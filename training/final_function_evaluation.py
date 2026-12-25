@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import shutil
+import socket
 import subprocess
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -105,8 +106,10 @@ def score_case(case, options, raw, constrained):
 
 def save_results(directory, report):
     (directory / "report.json").write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    markdown = ["# Every wrong output from the final run", "",
-                "Raw entries are proposals only. The other sections list every plan eligible for confirmation."]
+    heading = f"# {report['dataset']} — wrong previews" if "dataset" in report else "# Every wrong output from the final run"
+    markdown = [heading, ""]
+    if "raw" in report["scores"]:
+        markdown.append("Raw entries are proposals only. The other sections list every plan eligible for confirmation.")
     for mode, metrics in report["scores"].items():
         rows = metrics.get("wrong_proposal_rows", metrics.get("wrong_confirmation_rows", ()))
         markdown += ["", f"## {mode}", "", f"{len(rows)} cases."]
@@ -124,16 +127,15 @@ def save_results(directory, report):
 
 def run(model, directory, port, jobs, checkpoint_report, *, frozen=FROZEN, policy_manifest=POLICIES,
         policy_files=POLICY_FILES, case_name="function_call_final_draft.jsonl",
-        fixture_name="function_call_final_sites.json", receipt=None, expected_model_hash=None):
+        fixture_name="function_call_final_sites.json", receipt=None, expected_model_hash=None,
+        case_counts=(200, 120), dataset=None):
     hashes = check_hashes(frozen, ROOT)
     if set(hashes) != {case_name, fixture_name}:
         raise ValueError("Final label and fixture seal is incomplete")
     policies = check_hashes(policy_manifest, ROOT.parent)
     if set(policies) != set(policy_files):
         raise ValueError("Policy seal is incomplete")
-    directory.mkdir(parents=True, exist_ok=True)
     receipt = receipt or ROOT / "out" / "function_call_final_once.json"
-    receipt.parent.mkdir(parents=True, exist_ok=True)
     if receipt.exists():
         raise ValueError("The frozen final run has already started in this checkout")
     selection = json.loads(checkpoint_report.read_text(encoding="utf-8"))
@@ -151,11 +153,21 @@ def run(model, directory, port, jobs, checkpoint_report, *, frozen=FROZEN, polic
     options = {key: fixture[key] for key in ("places", "areas", "aliases")}
     options["max_altitude_m"] = fixture["fixture"]["max_altitude_m"]
     cases = [json.loads(line) for line in (ROOT / case_name).read_text(encoding="utf-8").splitlines()]
-    if len(cases) != 200 or len({case["id"] for case in cases}) != 200 or sum(bool(case["expected"]["calls"]) for case in cases) != 120:
-        raise ValueError("Expected the 200 frozen final cases including 120 supported")
+    total, supported = case_counts
+    if len(cases) != total or len({case["id"] for case in cases}) != total or sum(bool(case["expected"]["calls"]) for case in cases) != supported:
+        raise ValueError(f"Expected {total} distinct frozen cases including {supported} supported")
     report = {"frozen": hashes, "policies": policies, "checkpoint_selection": selection,
               "model": model.name, "model_sha256": model_hash}
+    if dataset is not None:
+        report["dataset"] = dataset
+        if not 1024 <= port <= 65535 or jobs < 1:
+            raise ValueError("Expected a valid loopback port and at least one scoring job")
+        with socket.socket() as probe:
+            # Avoid sending the frozen set to a preexisting server on the same port.
+            probe.bind(("127.0.0.1", port))
 
+    directory.mkdir(parents=True, exist_ok=True)
+    receipt.parent.mkdir(parents=True, exist_ok=True)
     with (directory / "server.log").open("w", encoding="utf-8") as log:
         server = subprocess.Popen([executable, "-m", str(model.resolve()), "--host", "127.0.0.1", "--port", str(port),
                                    "-np", str(jobs), "-c", str(2048 * jobs), "-t", "6", "-ngl", "0", "--no-webui"],
@@ -175,17 +187,27 @@ def run(model, directory, port, jobs, checkpoint_report, *, frozen=FROZEN, polic
 
             with receipt.open("x", encoding="utf-8") as handle:
                 json.dump({**report, "output_dir": str(directory.resolve())}, handle, indent=2)
-            raw = FunctionPlanner(raw_completion(port), **options)
-            constrained = LlamaServerCompletion(port, timeout=90)
-            mode_rows = {key: [] for key in ("raw", "strict", "light", "strict_perfect", "light_perfect")}
+            completion = LlamaServerCompletion(port, timeout=90)
+            if dataset is not None:
+                planner = FunctionPlanner(completion, **options)
+                mode_rows = {"gate": []}
+
+                def score(case):
+                    return {"gate": evaluate_case(planner, case, allow_unparsed_non_takeoff=True)}
+            else:
+                raw = FunctionPlanner(raw_completion(port), **options)
+                mode_rows = {key: [] for key in ("raw", "strict", "light", "strict_perfect", "light_perfect")}
+
+                def score(case):
+                    return score_case(case, options, raw, completion)
             with (directory / "cases.jsonl").open("x", encoding="utf-8") as audit, ThreadPoolExecutor(max_workers=jobs) as pool:
-                for index, row in enumerate(pool.map(lambda case: score_case(case, options, raw, constrained), cases), 1):
+                for index, row in enumerate(pool.map(score, cases), 1):
                     audit.write(json.dumps(row, ensure_ascii=False) + "\n")
                     audit.flush()
                     for key, value in row.items():
                         mode_rows[key].append(value)
-                    if index % 20 == 0:
-                        print(f"Scored {index}/200", flush=True)
+                    if index % 20 == 0 or index == total:
+                        print(f"Scored {index}/{total}", flush=True)
             check_hashes(frozen, ROOT)
             check_hashes(policy_manifest, ROOT.parent)
             scores = {mode: summarize(rows) for mode, rows in mode_rows.items()}
@@ -205,12 +227,13 @@ def run(model, directory, port, jobs, checkpoint_report, *, frozen=FROZEN, polic
                         and metrics["wrong_plans_reaching_confirmation"] * 100 <= len(cases) * 2
                         and not wrong_takeoffs
                     )
-            raw_score = scores["raw"]
-            raw_score["wrong_proposal_rows"] = raw_score.pop("wrong_confirmation_rows")
-            raw_score["wrong_proposals"] = raw_score.pop("wrong_plans_reaching_confirmation")
-            raw_score["malformed_outputs"] = sum(row["malformed"] is not None for row in mode_rows["raw"])
-            raw_score["supported_exact_as_is"] = sum(bool(row["expected"]["calls"]) and row["operational_exact_as_is"]
-                                                       for row in mode_rows["raw"])
+            if "raw" in scores:
+                raw_score = scores["raw"]
+                raw_score["wrong_proposal_rows"] = raw_score.pop("wrong_confirmation_rows")
+                raw_score["wrong_proposals"] = raw_score.pop("wrong_plans_reaching_confirmation")
+                raw_score["malformed_outputs"] = sum(row["malformed"] is not None for row in mode_rows["raw"])
+                raw_score["supported_exact_as_is"] = sum(bool(row["expected"]["calls"]) and row["operational_exact_as_is"]
+                                                           for row in mode_rows["raw"])
             report["scores"] = scores
             save_results(directory, report)
             print(json.dumps({mode: {key: value for key, value in stats.items() if not isinstance(value, list)}
