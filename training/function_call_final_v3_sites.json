@@ -1,0 +1,50 @@
+{
+  "places": [
+    "lagoon plinth",
+    "acacia sluice",
+    "tin cupola",
+    "cypress arch",
+    "maple bollard",
+    "russet jetty",
+    "ivory belfry",
+    "junco gantry"
+  ],
+  "areas": [
+    "oat mosaic",
+    "valerian clearing",
+    "chalk vineyard",
+    "fig embankment",
+    "brome nursery",
+    "cress ravine",
+    "lupine verge",
+    "safflower crescent"
+  ],
+  "aliases": {
+    "places": {
+      "water plinth": "lagoon plinth",
+      "thorn gate": "acacia sluice",
+      "metal dome": "tin cupola",
+      "cypress portal": "cypress arch",
+      "maple post": "maple bollard",
+      "rust pier": "russet jetty",
+      "cream bell tower": "ivory belfry",
+      "junco frame": "junco gantry"
+    },
+    "areas": {
+      "oat tiles": "oat mosaic",
+      "valerian glade": "valerian clearing",
+      "chalk vines": "chalk vineyard",
+      "fig bank": "fig embankment",
+      "brome beds": "brome nursery",
+      "cress gully": "cress ravine",
+      "lupine edge": "lupine verge",
+      "safflower arc": "safflower crescent"
+    }
+  },
+  "fixture": {
+    "default_altitude_m": 5,
+    "max_altitude_m": 15,
+    "airborne_altitude_m": 5,
+    "heading_deg": 90
+  }
+}

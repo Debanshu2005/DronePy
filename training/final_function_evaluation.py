@@ -83,7 +83,7 @@ def score_case(case, options, raw, constrained):
         key = (prompt, json.dumps(schema, sort_keys=True))
         if key not in shared:
             try:
-                shared[key] = constrained(prompt, schema)
+                shared[key] = raw.completion(prompt, None) if schema is None else constrained(prompt, schema)
             except (OSError, ValueError, KeyError) as exc:
                 shared[key] = exc
         if isinstance(shared[key], Exception):
@@ -93,7 +93,8 @@ def score_case(case, options, raw, constrained):
     def oracle(_prompt, _schema):
         return json.dumps(case["model_expected"])
 
-    return {"raw": score_raw(case, raw), **{
+    raw_once = FunctionPlanner(lambda prompt, _: complete(prompt, None), **options)
+    return {"raw": score_raw(case, raw_once), **{
         mode: evaluate_case(policy(completion, **options), case, allow_unparsed_non_takeoff=True)
         for mode, policy, completion in (
             ("strict", FunctionPlanner, complete), ("light", LightFlightValidator, complete),
@@ -123,7 +124,7 @@ def save_results(directory, report):
 
 def run(model, directory, port, jobs, checkpoint_report, *, frozen=FROZEN, policy_manifest=POLICIES,
         policy_files=POLICY_FILES, case_name="function_call_final_draft.jsonl",
-        fixture_name="function_call_final_sites.json", receipt=None):
+        fixture_name="function_call_final_sites.json", receipt=None, expected_model_hash=None):
     hashes = check_hashes(frozen, ROOT)
     if set(hashes) != {case_name, fixture_name}:
         raise ValueError("Final label and fixture seal is incomplete")
@@ -140,6 +141,8 @@ def run(model, directory, port, jobs, checkpoint_report, *, frozen=FROZEN, polic
         model_hash = hashlib.file_digest(handle, "sha256").hexdigest()
     if selection["score_model_sha256"] != model_hash:
         raise ValueError("GGUF does not match selected checkpoint export")
+    if expected_model_hash is not None and model_hash != expected_model_hash:
+        raise ValueError("GGUF is not the original V2 export recorded in the Colab report")
     executable = shutil.which("llama-server")
     if not executable:
         raise ValueError("llama-server must be on PATH")

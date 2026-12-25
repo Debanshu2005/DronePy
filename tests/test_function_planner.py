@@ -1,4 +1,5 @@
 import json
+import hashlib
 import unittest
 from pathlib import Path
 from unittest.mock import Mock
@@ -6,7 +7,10 @@ from unittest.mock import Mock
 from dronepy.flight.command_handler import FlightRejected, FunctionCall
 from dronepy.planner.function_calls import FunctionPlanner, calls_json, route_without_flight
 from training.function_calls import AREAS, PLACES, evaluate_case, frozen_holdout, instruction_key
-from training.planner_dataset import format_supervised_text, load_jsonl
+from training.planner_dataset import build_prompt, format_supervised_text, load_jsonl
+
+
+PINNED_V2_PROMPT_HASH = "e84d06cea9becdff092bc1d6b961374744bce0d7585ae93ab506dc93786143ae"
 
 
 class FunctionPlannerTests(unittest.TestCase):
@@ -87,7 +91,7 @@ class FunctionPlannerTests(unittest.TestCase):
         model.assert_not_called()
         self.assertEqual(planner.select(instruction, allow_unparsed_non_takeoff=True), (picked, "model"))
         schema = model.call_args.args[1]
-        self.assertNotIn('"takeoff"', json.dumps(schema))
+        self.assertIsNone(schema)
         for instruction in ("Bring the drone to the water tank", "Bring the drone to beaconless"):
             with self.subTest(instruction=instruction), self.assertRaisesRegex(FlightRejected, "destination"):
                 planner.select(instruction, allow_unparsed_non_takeoff=True)
@@ -173,19 +177,61 @@ class FunctionPlannerTests(unittest.TestCase):
         with self.assertRaisesRegex(FlightRejected, "saved destination"):
             planner.select(instruction, allow_unparsed_non_takeoff=True)
 
-    def test_fallback_only_sends_the_non_takeoff_remainder_to_the_model(self):
+    def test_fallback_uses_the_full_v2_training_prompt_and_verifies_rule_only_takeoff(self):
         destination = FunctionCall("goto_place", "east marker")
-        model = Mock(return_value=json.dumps(calls_json((destination,))))
+        model = Mock(return_value=json.dumps(calls_json((FunctionCall("takeoff"), destination))))
         planner = FunctionPlanner(model, PLACES, AREAS, max_altitude_m=15)
         tail = "east marker is where I need the drone to fly"
-        calls, source = planner.select("Initiate takeoff to 20 ft, then " + tail, allow_unparsed_non_takeoff=True)
+        instruction = "Initiate takeoff to 20 ft, then " + tail
+        calls, source = planner.select(instruction, allow_unparsed_non_takeoff=True)
         self.assertEqual((calls, source), ((FunctionCall("takeoff", 6.096), destination), "model"))
-        self.assertIn(tail.casefold(), model.call_args.args[0])
-        self.assertNotIn("20 ft", model.call_args.args[0])
+        training = {"instruction": instruction, "places": list(PLACES), "areas": list(AREAS),
+                    "response": calls_json((FunctionCall("takeoff"), destination))}
+        self.assertEqual(model.call_args.args, (build_prompt(training), None))
         model.reset_mock()
         with self.assertRaisesRegex(FlightRejected, "configured limits"):
             planner.select("Initiate takeoff to 80 ft, then " + tail, allow_unparsed_non_takeoff=True)
         model.assert_not_called()
+
+    def test_inference_prompt_matches_pinned_v2_training_bytes(self):
+        model = Mock()
+        aliases = {"places": {"l'été": "east marker"}}
+        planner = FunctionPlanner(model, ("east marker",), ("practice field",), aliases=aliases)
+        instruction = "Fly to l'été, then land."
+        example = {"instruction": instruction, "places": ["east marker"], "areas": ["practice field"],
+                   "aliases": aliases, "response": {"calls": []}}
+        for fallback in (False, True):
+            planner.propose(instruction, non_takeoff=fallback)
+            prompt = model.call_args.args[0]
+            self.assertEqual(prompt, build_prompt(example))
+            self.assertEqual(hashlib.sha256(prompt.encode()).hexdigest(), PINNED_V2_PROMPT_HASH)
+
+    def test_unrequested_terminal_and_other_extra_steps_are_blocked(self):
+        from training.light_flight_validator import LightFlightValidator
+
+        goto = FunctionCall("goto_place", "east marker")
+        for policy in (FunctionPlanner, LightFlightValidator):
+            for extra in ("land", "rtl", "hold", "goto_place"):
+                extra_call = FunctionCall(extra, "loading bay" if extra == "goto_place" else None)
+                for proposal in ((goto, extra_call), (extra_call,)):
+                    model = Mock(return_value=json.dumps(calls_json(proposal)))
+                    planner = policy(model, PLACES, AREAS)
+                    with self.subTest(policy=policy, proposal=proposal), self.assertRaises(FlightRejected):
+                        planner.select("Bring the drone to east marker", allow_unparsed_non_takeoff=True)
+        model = Mock(return_value=json.dumps(calls_json((goto,))))
+        planner = FunctionPlanner(model, PLACES, AREAS)
+        with self.assertRaises(FlightRejected):
+            planner.select("Bring the drone to east marker open the shed", allow_unparsed_non_takeoff=True)
+        model.assert_not_called()
+
+    def test_fallback_resolves_declared_aliases_without_accepting_another_destination(self):
+        model = Mock(return_value=json.dumps(calls_json((FunctionCall("goto_place", "beacon"),))))
+        aliases = {"places": {"beacon": "east marker", "shed": "loading bay"}}
+        planner = FunctionPlanner(model, PLACES, AREAS, aliases=aliases)
+        expected = (FunctionCall("goto_place", "east marker"),)
+        self.assertEqual(planner.select("Bring the drone to the beacon", allow_unparsed_non_takeoff=True), (expected, "model"))
+        with self.assertRaisesRegex(FlightRejected, "saved destination"):
+            planner.select("Bring the drone to the shed", allow_unparsed_non_takeoff=True)
 
     def test_emergencies_do_not_invoke_model_and_malformed_payload_rejects(self):
         model = Mock(return_value='here is JSON: {"calls":[{"name":"takeoff","arguments":{}}]}')

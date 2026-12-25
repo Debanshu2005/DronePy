@@ -197,11 +197,12 @@ def evaluate_perfect_model(output):
     cases, digest, options = labeled_cases(development=True)
     rows = []
     for case in cases:
-        # The proposed wire plan cannot include the takeoff already resolved by rules.
-        calls = [call for call in case["model_expected"]["calls"] if call["name"] != "takeoff"]
+        # The whole request is sent to inference. Altitude is still supplied by the flight rules.
+        calls = [{**call, "arguments": {}} if call["name"] == "takeoff" else call
+                 for call in case["expected"]["calls"]]
         planner = FunctionPlanner(lambda *_: json.dumps({"calls": calls}), **options)
         rows.append(evaluate_case(planner, case, allow_unparsed_non_takeoff=True))
-    report = {"dataset": "development", "model": "expected non-takeoff calls", "holdout_sha256": digest, **summarize(rows)}
+    report = {"dataset": "development", "model": "expected wire calls", "holdout_sha256": digest, **summarize(rows)}
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({key: value for key, value in report.items() if not isinstance(value, list)}, indent=2))
