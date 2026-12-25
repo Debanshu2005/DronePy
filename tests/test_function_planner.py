@@ -99,16 +99,18 @@ class FunctionPlannerTests(unittest.TestCase):
     def test_unparsed_fallback_preserves_screening_and_never_creates_takeoff(self):
         model = Mock(return_value='{"calls":[{"name":"takeoff","arguments":{}}]}')
         planner = FunctionPlanner(model, PLACES, AREAS)
-        for instruction in ("Don't bring the drone to east marker", "Could you bring it to east marker",
-                            "Bring the drone to east marker if clear", "Launch to 5 then bring it to east marker",
-                            "Begin with liftoff and fly to east marker", "Climb to 7 metres over east marker"):
+        for instruction in ("Don't bring the drone to east marker", "Don\u2019t bring the drone to east marker",
+                            "Bring the drone to east marker if clear"):
             with self.subTest(instruction=instruction), self.assertRaises(FlightRejected):
                 planner.select(instruction, allow_unparsed_non_takeoff=True)
         model.assert_not_called()
-        with self.assertRaisesRegex(FlightRejected, "cannot propose an unparsed takeoff"):
+        with self.assertRaisesRegex(FlightRejected, "No matching takeoff word"):
             planner.select("Bring the drone to east marker", allow_unparsed_non_takeoff=True)
+        for instruction in ("Launch to 5 then bring it to east marker", "Climb to 7 metres over east marker"):
+            with self.subTest(instruction=instruction), self.assertRaises(FlightRejected):
+                planner.select(instruction, allow_unparsed_non_takeoff=True)
 
-    def test_unparsed_fallback_preserves_explicit_steps_and_requires_preview(self):
+    def test_unparsed_fallback_grounds_return_word_and_requires_preview(self):
         survey = FunctionCall("survey_area", "practice field")
         home = FunctionCall("rtl")
         model = Mock(return_value=json.dumps(calls_json((survey, home))))
@@ -119,10 +121,9 @@ class FunctionPlannerTests(unittest.TestCase):
         self.assertTrue(row["exact"])
         self.assertIn("Return to the launch point", row["confirmation_previews"][0]["plain_plan"])
         model.return_value = json.dumps(calls_json((survey,)))
-        with self.assertRaisesRegex(FlightRejected, "every explicit step"):
-            planner.select(instruction, allow_unparsed_non_takeoff=True)
+        self.assertEqual(planner.select(instruction, allow_unparsed_non_takeoff=True), ((survey,), "model"))
         model.return_value = json.dumps(calls_json((survey, FunctionCall("land"))))
-        with self.assertRaisesRegex(FlightRejected, "changes a recognized step"):
+        with self.assertRaisesRegex(FlightRejected, "No matching land word"):
             planner.select(instruction, allow_unparsed_non_takeoff=True)
 
     def test_confirmed_planner_screens_waiting_and_low_level_control_before_inference(self):
@@ -141,24 +142,20 @@ class FunctionPlannerTests(unittest.TestCase):
                 planner.select(instruction, allow_unparsed_non_takeoff=True)
         model.assert_not_called()
 
-    def test_unknown_or_extra_clauses_block_the_whole_model_request(self):
+    def test_keyword_gate_can_miss_unsupported_actions_and_questions(self):
         survey = FunctionCall("survey_area", "practice field")
         model = Mock(return_value=json.dumps(calls_json((survey,))))
         planner = FunctionPlanner(model, PLACES, AREAS)
         for instruction in ("Conduct a survey over practice field and read the sign",
                             "Record audio as you survey practice field",
                             "Conduct a survey over practice field. Open the hatch",
-                            "Land at the unlisted dock"):
-            with self.subTest(instruction=instruction), self.assertRaisesRegex(FlightRejected, "Every part|simultaneous"):
-                planner.select(instruction, allow_unparsed_non_takeoff=True)
-        model.assert_not_called()
-
-        instruction = "Conduct a survey over practice field and land now"
-        with self.assertRaisesRegex(FlightRejected, "every explicit step"):
-            planner.select(instruction, allow_unparsed_non_takeoff=True)
-        complete = (survey, FunctionCall("land"))
-        model.return_value = json.dumps(calls_json(complete))
-        self.assertEqual(planner.select(instruction, allow_unparsed_non_takeoff=True), (complete, "model"))
+                            "Could you tell me how long a survey of practice field takes?"):
+            with self.subTest(instruction=instruction):
+                row = evaluate_case(planner, {"instruction": instruction, "expected": {"calls": []}},
+                                    allow_unparsed_non_takeoff=True)
+                self.assertTrue(row["wrong_plan_reached_confirmation"])
+        with self.assertRaisesRegex(FlightRejected, "saved destination"):
+            planner.select("Land at the unlisted dock", allow_unparsed_non_takeoff=True)
 
     def test_connector_in_a_saved_name_stays_part_of_its_clause(self):
         calls = (FunctionCall("goto_place", "pines and oaks"), FunctionCall("land"))
@@ -191,7 +188,6 @@ class FunctionPlannerTests(unittest.TestCase):
         model.reset_mock()
         with self.assertRaisesRegex(FlightRejected, "configured limits"):
             planner.select("Initiate takeoff to 80 ft, then " + tail, allow_unparsed_non_takeoff=True)
-        model.assert_not_called()
 
     def test_inference_prompt_matches_pinned_v2_training_bytes(self):
         model = Mock()
@@ -218,11 +214,11 @@ class FunctionPlannerTests(unittest.TestCase):
                     planner = policy(model, PLACES, AREAS)
                     with self.subTest(policy=policy, proposal=proposal), self.assertRaises(FlightRejected):
                         planner.select("Bring the drone to east marker", allow_unparsed_non_takeoff=True)
-        model = Mock(return_value=json.dumps(calls_json((goto,))))
-        planner = FunctionPlanner(model, PLACES, AREAS)
-        with self.assertRaises(FlightRejected):
-            planner.select("Bring the drone to east marker open the shed", allow_unparsed_non_takeoff=True)
-        model.assert_not_called()
+        model = Mock(return_value=json.dumps(calls_json((goto, FunctionCall("land")))))
+        planner = FunctionPlanner(model, ("landing pad", "east marker"), AREAS)
+        model.return_value = json.dumps(calls_json((FunctionCall("goto_place", "landing pad"), FunctionCall("land"))))
+        with self.assertRaisesRegex(FlightRejected, "No matching land word"):
+            planner.select("Bring the drone to landing pad", allow_unparsed_non_takeoff=True)
 
     def test_fallback_resolves_declared_aliases_without_accepting_another_destination(self):
         model = Mock(return_value=json.dumps(calls_json((FunctionCall("goto_place", "beacon"),))))

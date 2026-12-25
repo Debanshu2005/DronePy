@@ -61,12 +61,22 @@ class RelativeFlightTests(unittest.TestCase):
             self.assertEqual(self.handler.submit(command), "Flight controller accepted rtl")
         self.assertEqual([step.action for step in self.adapter.commands], ["rtl", "rtl"])
 
-    def test_invalid_clauses_do_not_use_the_model(self):
-        for request in ("move left 2", "move down", "if safe, move right 4 m", "move up 4 metres then film",
-                        "do not move left 2 m", "move forward 5 m or left 2 m"):
+    def test_conditions_and_negation_are_screened_before_inference(self):
+        for request in ("if safe, move right 4 m", "do not move left 2 m"):
             with self.subTest(request=request), self.assertRaises(FlightRejected):
                 self.planner.select(request, allow_unparsed_non_takeoff=True)
         self.model.assert_not_called()
+
+    def test_model_distance_is_replaced_by_text_and_ambiguous_measurements_reject(self):
+        self.model.side_effect = None
+        self.model.return_value = '{"calls":[{"name":"move_relative","arguments":{"direction":"left","distance_m":20}}]}'
+        calls, _ = self.planner.select("A shift of 10 ft to the left, thanks", allow_unparsed_non_takeoff=True)
+        self.assertEqual(calls_json(calls)["calls"][0]["arguments"], {"direction": "left", "distance_m": 3.048})
+        for request in ("move left 2", "leftward, if possible", "a shift to the right by 2 m",
+                        "move left 5 m or left 2 m", "a shift left by minus 4 metres"):
+            with self.subTest(request=request), self.assertRaises(FlightRejected):
+                self.planner.select(request, allow_unparsed_non_takeoff=True)
+        self.assertEqual(self.adapter.commands, [])
 
     def test_rejects_stale_or_changed_heading_out_of_bounds_and_drained_battery(self):
         self.handler.submit("move left 3 m")

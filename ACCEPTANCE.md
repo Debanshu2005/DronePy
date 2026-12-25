@@ -16,6 +16,8 @@ The [V2 review set](training/FUNCTION_CALL_V2_FINAL_REVIEW.md) contained 200 uni
 
 The V2 export has since completed its one-time final evaluation. Those cases are now seen development data. The [V2 replay](training/V2_SEEN_REPLAY.md) records the original Colab results and the revised confirmation gate. A [new 200-case draft](training/FUNCTION_CALL_V3_FINAL_REVIEW.md) awaits approval for the next one-time score with the same V2 model.
 
+The [keyword gate replay](training/SEEN_KEYWORD_GATE.md) records perfect-proposal results on all five seen sets, the available V2 saved-output replay, and both wrong previews. V3 remains unfrozen and unscored.
+
 `Start-AirSim.ps1` and `Start-DronePyFleet.ps1` with `-ValidateOnly` validated fleet sizes 1, 2, and 4. The fleet launcher rejected a file whose bytes differed from the frozen V1 SHA-256. The matching V1 GGUF and live AirSim remain **NOT TESTED**. [AirSim setup and checklist](sim/airsim/README.md)
 
 **The legacy `dronepy.fleet` swarm console is centralized.** It hosts one `SwarmAuthority` in a single process and uses one backend per vehicle. Its original partition harness changes that authority's view of connectivity. The newer `dronepy.peer_fleet` CLI runs independent authenticated peers with durable logs and no `SwarmAuthority`. [Peer fleet setup and recovery](PEER_FLEET.md)
