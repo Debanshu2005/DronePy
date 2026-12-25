@@ -96,6 +96,15 @@ class FlightStageOneTests(unittest.TestCase):
         self.assertEqual(self.actions(), ["guided", "arm", "takeoff"])
         self.assertEqual(self.adapter.commands[-1].altitude_m, 6)
 
+    def test_shorthand_takeoff_waits_for_confirmation(self):
+        with self.assertRaisesRegex(FlightRejected, r'Try "take off to 10 m"\.'):
+            self.handler.submit("take off 10")
+        plan = self.handler.submit("take off 10m")
+        self.assertEqual(plan.steps[-1].altitude_m, 10)
+        self.assertEqual(self.actions(), [])
+        self.handler.confirm()
+        self.assertEqual(self.actions(), ["guided"])
+
     def test_check_again_after_confirmation_then_reject_stale_data(self):
         self.handler.submit("takeoff")
         self.adapter.now += 4

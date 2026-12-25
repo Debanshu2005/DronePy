@@ -21,6 +21,32 @@ class FunctionPlannerTests(unittest.TestCase):
         self.assertEqual(route_without_flight(planner, "Take off to 20 feet, then fly to east marker"), expected)
         model.assert_not_called()
 
+    def test_takeoff_shorthand_requires_a_unit_and_bypasses_model(self):
+        model = Mock()
+        planner = FunctionPlanner(model, PLACES, AREAS, max_altitude_m=15)
+        for instruction, altitude in (
+                ("take off 10m", 10), ("TAKEOFF 10 m", 10), ("take-off 10 metres", 10),
+                ("launch 20ft", 6.096), ("lift off 10.5m", 10.5),
+                ("take off to 10 m", 10), ("takeoff at 10m", 10)):
+            with self.subTest(instruction=instruction):
+                self.assertEqual(planner.select(instruction, allow_unparsed_non_takeoff=True),
+                                 ((FunctionCall("takeoff", altitude),), "grounded"))
+        for instruction in ("take off 1 m", "takeoff 16m"):
+            with self.subTest(instruction=instruction), self.assertRaisesRegex(FlightRejected, "configured limits"):
+                planner.select(instruction, allow_unparsed_non_takeoff=True)
+        model.assert_not_called()
+
+    def test_takeoff_wording_rejections_show_example(self):
+        model = Mock(return_value='{"calls":[{"name":"takeoff","arguments":{}}]}')
+        planner = FunctionPlanner(model, PLACES, AREAS)
+        for instruction in ("take off 10", "launch ten", "lift off 10 mph", "take off 10m or 12m",
+                            "take off 10m then take a photo", "takeoff to 10m and deliver a package",
+                            "Do not take-off 10 m", "takeoff 10m if it is safe", "Could you launch 10m?",
+                            "lift off 10m?", "quickly take off 10m"):
+            with self.subTest(instruction=instruction), self.assertRaisesRegex(FlightRejected, r'Try "take off to 10 m"\.'):
+                planner.select(instruction, allow_unparsed_non_takeoff=True)
+        model.assert_not_called()
+
     def test_guards_against_wrong_and_unsupported_motion(self):
         model = Mock(return_value='{"calls":[{"name":"takeoff","arguments":{}}]}')
         planner = FunctionPlanner(model, PLACES, AREAS)

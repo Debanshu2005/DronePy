@@ -1,7 +1,6 @@
 """Strict boundary between a planner and the single-vehicle flight manager."""
 
 import json
-import math
 import re
 from dataclasses import dataclass
 
@@ -99,21 +98,21 @@ def parse_function_calls(payload: str) -> tuple[FunctionCall, ...]:
 def simulation_planner(instruction: str) -> str:
     """Small deterministic command grammar until the model is added in Stage 3."""
     text = instruction.strip()
-    from ..planner.function_calls import calls_json, relative_move
+    from ..planner.function_calls import TAKEOFF_WORDING_HINT, _takeoff_rule, calls_json, mentions_takeoff, relative_move
 
-    if move := relative_move(text.casefold().rstrip(".!")):
+    normalized = text.casefold().rstrip(".!")
+    if move := relative_move(normalized):
         return json.dumps(calls_json((move,)))
-    if match := re.fullmatch(r"take\s?off(?: to ([0-9]+(?:\.[0-9]+)?) m)?", text, re.IGNORECASE):
-        altitude = float(match[1]) if match[1] else None
-        if altitude is not None and not math.isfinite(altitude):
-            raise FlightRejected("Invalid altitude")
-        name, arguments = "takeoff", {"altitude_m": altitude} if altitude is not None else {}
-    elif match := re.fullmatch(r"go to (.+)", text, re.IGNORECASE):
+    if takeoff := _takeoff_rule(normalized):
+        return json.dumps(calls_json((takeoff,)))
+    if match := re.fullmatch(r"go to (.+)", text, re.IGNORECASE):
         name, arguments = "goto_place", {"place": match[1]}
     elif match := re.fullmatch(r"survey (.+)", text, re.IGNORECASE):
         name, arguments = "survey_area", {"area": match[1]}
     elif text.casefold() == "hold":
         name, arguments = "hold", {}
+    elif mentions_takeoff(text):
+        raise FlightRejected(TAKEOFF_WORDING_HINT)
     else:
         raise FlightRejected("Unsupported or unclear instruction")
     return json.dumps({"calls": [{"name": name, "arguments": arguments}]})

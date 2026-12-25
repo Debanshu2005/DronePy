@@ -102,9 +102,12 @@ _WAIT_FOR_CUE = re.compile(
 )
 _LOW_LEVEL_CONTROL = re.compile(r"\b(?:motors?|rotors?|propellers?|actuators?|throttle|rpm|pwm|escs?|yaw|pitch|roll|"
                                 r"airspeed|speed|velocity|thrust|latitude|longitude|coordinates?|acro|geofence)\b")
-_RULE_TAKEOFF = rf"(?:take[ -]?off|launch(?: {_AIRCRAFT})?|lift[ -]?off|get airborne|take flight)"
+_TAKEOFF_VERB = r"(?:take[ -]?off|launch|lift[ -]?off)"
+_RULE_TAKEOFF = rf"(?:{_TAKEOFF_VERB}|launch {_AIRCRAFT}|get airborne|take flight)"
 _TAKEOFF_START = r"(?:(?:begin|start|initiate|execute|perform|commence|carry out) (?:a |the )?|go ahead with (?:a |the )?)?"
 _ABOVE_HOME = r"(?: above (?:home|(?:the |your )?(?:launch|take[ -]?off) (?:point|site|position)))?"
+_TAKEOFF_SHORTHAND = re.compile(rf"\b{_TAKEOFF_VERB}\s+{_MEASURE}\b")
+TAKEOFF_WORDING_HINT = 'Try "take off to 10 m".'
 _ACTION_WORDS = {
     "takeoff": re.compile(r"\b(?:take[ -]?off|launch|lift[ -]?off|airborne|take flight)\b"),
     "land": re.compile(r"\b(?:land|landing|touch[ -]?down)\b"),
@@ -137,6 +140,10 @@ def screen_instruction(instruction, *, reject_questions=True):
         raise FlightRejected("Negated flight instructions are rejected")
     if _CONDITION.search(text) or _SCHEDULE.search(query):
         raise FlightRejected("Conditional or scheduled flight instructions are rejected")
+
+
+def mentions_takeoff(instruction):
+    return bool(_ACTION_WORDS["takeoff"].search(_LAUNCH_REFERENCE.sub(" ", instruction.casefold())))
 
 
 def _clause_text(text):
@@ -249,6 +256,7 @@ def _takeoff_rule(clause):
                          rf"(?:make|time for) {_AIRCRAFT} (?:to )?(?:lift[ -]?off|take flight)|launch {_AIRCRAFT} off the ground", text)):
         return FunctionCall("takeoff")
     patterns = (
+        rf"{_TAKEOFF_VERB}\s+{_MEASURE}",
         verb + r"\s*(?:(?:up )?to|at|and (?:climb to|reach)) (?:(?:exactly|an altitude of|a height of) )?" + _MEASURE + _ABOVE_HOME,
         rf"for take[ -]?off,? (?:climb|ascend) to {_MEASURE}{_ABOVE_HOME}",
         rf"with (?:an? )?(?:altitude )?target of {_MEASURE}{_ABOVE_HOME},? {_RULE_TAKEOFF}",
@@ -304,9 +312,15 @@ class FunctionPlanner:
         return calls
 
     def select(self, instruction, propose=None, *, allow_unparsed_non_takeoff=False):
-        screen_instruction(instruction, reject_questions=not allow_unparsed_non_takeoff)
+        text = instruction.strip().casefold().replace("\u2019", "'")
+        takeoff_mentioned = mentions_takeoff(text)
+        try:
+            screen_instruction(instruction, reject_questions=not allow_unparsed_non_takeoff or takeoff_mentioned)
+        except FlightRejected as exc:
+            if takeoff_mentioned:
+                raise FlightRejected(f"{exc}. {TAKEOFF_WORDING_HINT}") from exc
+            raise
         if allow_unparsed_non_takeoff:
-            text = instruction.casefold()
             if _WAIT_FOR_CUE.search(text):
                 raise FlightRejected("Waiting and cue-triggered flight instructions are rejected")
             if _LOW_LEVEL_CONTROL.search(text):
@@ -314,10 +328,19 @@ class FunctionPlanner:
         calls = grounded_calls(instruction, self.places, self.areas, aliases=self.aliases)
         if calls:
             return self.validate(calls), "grounded"
+        if takeoff_mentioned:
+            first_clause = _clause_text(_SEQUENCE.split(text.rstrip(".!"), maxsplit=1)[0])
+            if ((_TAKEOFF_SHORTHAND.search(text) and not grounded_calls(
+                    instruction, self.places, self.areas, aliases=self.aliases, paraphrases=True))
+                    or (re.match(rf"{_TAKEOFF_START}{_TAKEOFF_VERB}\b", first_clause)
+                        and _takeoff_rule(first_clause) is None)):
+                raise FlightRejected(TAKEOFF_WORDING_HINT)
         if allow_unparsed_non_takeoff:
             return self._select_with_fallback(instruction, propose or (self.propose if self.completion is not None else None))
         requested = grounded_calls(instruction, self.places, self.areas, aliases=self.aliases, paraphrases=True)
         if not requested:
+            if takeoff_mentioned:
+                raise FlightRejected(TAKEOFF_WORDING_HINT)
             raise FlightRejected("Some wording is unsupported or an altitude is ambiguous. Restate the complete request.")
         requested = self.validate(requested)
         if self.completion is None and propose is None:
@@ -362,6 +385,10 @@ class FunctionPlanner:
                 if action_counts[call.name] == 0:
                     raise FlightRejected(f"No matching {call.name} word in the request")
                 action_counts[call.name] -= 1
+        if any(call.name == "takeoff" for call in proposal):
+            first_clause = _SEQUENCE.split(text.strip().rstrip(".!"), maxsplit=1)[0]
+            if _takeoff_rule(first_clause) is None:
+                raise FlightRejected(TAKEOFF_WORDING_HINT)
         return self.validate(self._extract_quantities(proposal, text)), "model"
 
     @staticmethod
