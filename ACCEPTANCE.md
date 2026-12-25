@@ -22,13 +22,15 @@ The [keyword gate replay](training/SEEN_KEYWORD_GATE.md) records perfect-proposa
 
 **The legacy `dronepy.fleet` swarm console is centralized.** It hosts one `SwarmAuthority` in a single process and uses one backend per vehicle. Its original partition harness changes that authority's view of connectivity. The newer `dronepy.peer_fleet` CLI runs independent authenticated peers with durable logs and no `SwarmAuthority`. [Peer fleet setup and recovery](PEER_FLEET.md)
 
-The earlier guarded and relaxed grounded-first results below are historical. The current gate checks complete request coverage and extracts takeoff altitude from the operator's words.
+**Preview limit.** A plan can omit part of the request, including a second action such as delivery or photography. The flight CLI and its browser-readable preview show the original request directly above the planned steps and display “Only these steps will run. Check that nothing you asked for is missing.” Compare the steps with the request before confirming in the CLI. The browser view is a read-only snapshot.
+
+The earlier guarded and relaxed grounded-first results below are historical. The current gate checks proposed destinations and action words against the request and derives flight quantities from the operator's words.
 
 ## Current gate and peer verification
 
 | Check | Evidence |
 | --- | --- |
-| Complete coverage and altitude ownership | The previous 248-case holdout yielded `exact_matches=201`, `correct_rejections=101/101`, and `wrong_plans_reaching_confirmation=0`. None were dispatched by the evaluator. [Current report](training/function_calls_strict_evaluation.json) |
+| Historical complete coverage and altitude ownership | The previous 248-case holdout yielded `exact_matches=201`, `correct_rejections=101/101`, and `wrong_plans_reaching_confirmation=0`. None were dispatched by the evaluator. [Historical report](training/function_calls_strict_evaluation.json) |
 | 1, 2, and 4 independent peer processes | `python -B -m unittest tests.test_peer -v` used real loopback UDP. The four-process test blocked a 2–2 partition, killed the lead, committed on the replacement, and caught up the restarted peer. |
 | Operator window, authentication, and recovery | Tests reject tampered, replayed, mistargeted, or old-epoch messages. Recovery verifies expiry, physical clearance, retained geometry, and peer exclusion. A different term cannot keep a worker's old permit alive. |
 | Single peer with ArduCopter SITL | `python -B -m tests.peer_sitl --binary C:/path/to/ArduCopter.exe` printed `PEER SITL PASS: operator-approved plan, 2 strips committed complete`. The larger peer tests exercised UDP processes with simulator-independent consensus. Multi-vehicle SITL and AirSim flight were not run. |

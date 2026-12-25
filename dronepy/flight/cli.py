@@ -6,23 +6,27 @@ from threading import Thread
 
 from .command_handler import DIRECT_COMMANDS, CommandHandler, FlightRejected
 from .flight_manager import FlightPlan, FlightManager, FlightSettings
+from .preview import PREVIEW_WARNING, request_line, write_web_preview
 from .simulator_config import SimulatorConfig
 
 
-def run_sitl(port, places, first_instruction=None, slm_port=None):
-    run_configured(SimulatorConfig("ardupilot", port, places, slm_port=slm_port), first_instruction)
+def run_sitl(port, places, first_instruction=None, slm_port=None, *, web_preview_dir=None):
+    run_configured(SimulatorConfig("ardupilot", port, places, slm_port=slm_port), first_instruction,
+                   web_preview_dir=web_preview_dir)
 
 
-def run_airsim(port, vehicle, places, first_instruction=None, slm_port=None):
-    run_configured(SimulatorConfig("airsim", port, places, vehicle, slm_port), first_instruction)
+def run_airsim(port, vehicle, places, first_instruction=None, slm_port=None, *, web_preview_dir=None):
+    run_configured(SimulatorConfig("airsim", port, places, vehicle, slm_port), first_instruction,
+                   web_preview_dir=web_preview_dir)
 
 
-def run_configured(connection, first_instruction=None):
+def run_configured(connection, first_instruction=None, *, web_preview_dir=None):
     settings = FlightSettings.load(connection.places)
-    run_simulator(connection.connect(), settings, first_instruction, connection.slm_port)
+    run_simulator(connection.connect(), settings, first_instruction, connection.slm_port,
+                  web_preview_dir=web_preview_dir)
 
 
-def run_simulator(adapter, settings, first_instruction=None, slm_port=None):
+def run_simulator(adapter, settings, first_instruction=None, slm_port=None, *, web_preview_dir=None):
     manager = FlightManager(adapter, settings)
     handler = CommandHandler(manager)
     commands = Queue()
@@ -37,15 +41,23 @@ def run_simulator(adapter, settings, first_instruction=None, slm_port=None):
     def infer(instruction, request_id):
         try:
             calls, source = planner.select(instruction, allow_unparsed_non_takeoff=True)
-            results.put((request_id, json.dumps(calls_json(calls)), source, None))
+            results.put((request_id, instruction, json.dumps(calls_json(calls)), source, None))
         except (OSError, ValueError, KeyError) as exc:
-            results.put((request_id, None, None, str(exc)))
+            results.put((request_id, instruction, None, None, str(exc)))
 
-    def show(result, source=None):
+    def show(result, instruction, source=None):
         if isinstance(result, FlightPlan):
             if source == "model":
                 print("The model interpreted this request. Verify every action before confirming.")
-            print(result.describe())
+            steps = result.describe()
+            print(PREVIEW_WARNING)
+            print(request_line(instruction))
+            print(steps)
+            if web_preview_dir is not None:
+                try:
+                    print(f"Web preview: {write_web_preview(web_preview_dir, instruction, steps)}")
+                except OSError as exc:
+                    print(f"Could not save web preview: {exc}")
             print("Type confirm to execute this plan or decline to discard it.")
         else:
             print(result)
@@ -71,13 +83,13 @@ def run_simulator(adapter, settings, first_instruction=None, slm_port=None):
                 command = commands.get(timeout=0.05)
             except Empty:
                 if not results.empty():
-                    request_id, payload, source, error = results.get_nowait()
+                    request_id, instruction, payload, source, error = results.get_nowait()
                     model_busy = False
                     if request_id == generation:
                         try:
                             if error:
                                 raise FlightRejected(error)
-                            show(handler.accept_planner_output(payload), source)
+                            show(handler.accept_planner_output(payload), instruction, source)
                         except FlightRejected as exc:
                             print(f"Rejected: {exc}")
                 continue
@@ -100,7 +112,7 @@ def run_simulator(adapter, settings, first_instruction=None, slm_port=None):
                         model_busy = True
                         Thread(target=infer, args=(command, generation), daemon=True).start()
                     else:
-                        show(handler.submit(command))
+                        show(handler.submit(command), command)
             except FlightRejected as exc:
                 print(f"Rejected: {exc}")
     finally:

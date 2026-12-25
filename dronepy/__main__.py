@@ -19,6 +19,7 @@ def main() -> None:
     parser.add_argument("--vehicle", help="Named AirSim SimpleFlight vehicle")
     parser.add_argument("--slm-port", type=int, help="Local llama.cpp server port for function-call planning")
     parser.add_argument("--places", help="Saved-places JSON file for the Stage 1 SITL runtime")
+    parser.add_argument("--web-preview-dir", help="Save simulator flight previews as local HTML in this directory")
     parser.add_argument(
         "--planner-only",
         action="store_true",
@@ -35,7 +36,7 @@ def main() -> None:
         from .flight.simulator_config import SimulatorConfig
 
         try:
-            run_configured(SimulatorConfig.load(args.flight_config), args.request)
+            run_configured(SimulatorConfig.load(args.flight_config), args.request, web_preview_dir=args.web_preview_dir)
         except (FlightRejected, OSError, ImportError) as exc:
             parser.exit(1, f"SITL: {exc}\n")
         except KeyboardInterrupt:
@@ -56,16 +57,17 @@ def main() -> None:
 
         try:
             if args.airsim_port is not None:
-                run_airsim(args.airsim_port, args.vehicle, args.places, args.request, args.slm_port)
+                run_airsim(args.airsim_port, args.vehicle, args.places, args.request, args.slm_port,
+                           web_preview_dir=args.web_preview_dir)
             else:
-                run_sitl(args.sitl_port, args.places, args.request, args.slm_port)
+                run_sitl(args.sitl_port, args.places, args.request, args.slm_port, web_preview_dir=args.web_preview_dir)
         except (FlightRejected, OSError, ImportError) as exc:
             parser.exit(1, f"SITL: {exc}\n")
         except KeyboardInterrupt:
             return
         return
-    if args.places or args.vehicle or args.slm_port is not None:
-        parser.error("--places, --vehicle and --slm-port require a simulator")
+    if args.places or args.vehicle or args.slm_port is not None or args.web_preview_dir is not None:
+        parser.error("--places, --vehicle, --slm-port and --web-preview-dir require a simulator")
 
     runtime = DroneRuntime(planner=NullPlanner(), config_path=args.config)
     if args.request:
