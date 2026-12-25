@@ -24,6 +24,8 @@ The [keyword gate replay](training/SEEN_KEYWORD_GATE.md) records perfect-proposa
 
 **Preview limit.** A plan can omit part of the request, including a second action such as delivery or photography. The flight CLI and its browser-readable preview show the original request directly above the planned steps and display “Only these steps will run. Check that nothing you asked for is missing.” Compare the steps with the request before confirming in the CLI. The browser view is a read-only snapshot.
 
+The Textual interface shows the same warning and previews from the shared CLI session. At 80×24, Textual Pilot drove a live ArduCopter SITL takeoff. The aircraft stayed disarmed at preview, reached 4.4 m after Ctrl+Y, and landed and disarmed after F3. The live run used rules-only planning. AirSim, PX4, hardware, and live GGUF inference were outside this TUI run.
+
 The earlier guarded and relaxed grounded-first results below are historical. The current gate checks proposed destinations and action words against the request and derives flight quantities from the operator's words.
 
 ## Current gate and peer verification

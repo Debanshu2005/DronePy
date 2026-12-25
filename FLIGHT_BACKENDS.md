@@ -2,6 +2,16 @@
 
 The CLI shows the original request directly above the prepared steps. Add `--web-preview-dir .dronepy/flight-previews` to save a browser-readable snapshot for each preview, then open the HTML path printed by the CLI. Confirm the current plan in the CLI.
 
+## Textual terminal interface
+
+Install the optional UI dependency with `python -m pip install -e ".[tui]"` and start `python -m dronepy tui`. The default target is an in-memory MOCK with saved places such as `east marker`. To connect an existing simulator, run `python -m dronepy tui --flight-config flight.sitl.example.json` or pass an AirSim configuration. The header identifies the selected target, autopilot, model endpoint or loaded model ID, and link state. An explicit `--target hardware` shows a blocked hardware target.
+
+Enter requests in the command field and use Up and Down for history. Press Ctrl+Y or click Confirm to authorize the displayed plan within 30 seconds. Esc or Cancel discards it. Click STOP, LAND, or RTL, or press F2, F3, or F4 to request the corresponding action independently of model inference. Ctrl+C quits. Use `--ascii` for plain characters and a static splash, or `--no-splash` to skip it.
+
+The CLI and TUI use the same operator session, planner and command handler. The TUI queues emergency commands ahead of pending normal work. It still waits for any controller operation that is already in progress on the single-owner link. Closing the UI closes that link and leaves native SITL recovery or the independent AirSim watchdog in charge.
+
+[80×24 ArduCopter SITL preview screenshot](docs/screenshots/dronepy-tui-sitl.svg)
+
 Use `python -m dronepy --flight-config flight.sitl.example.json` to select a loopback simulator explicitly. The JSON supplies `backend`, `port`, and the saved `places` file relative to the JSON file. AirSim also requires `vehicle`. PX4 requires `px4_listener` pointing to the instance 0 SITL build's `px4-listener` executable in the same operating system. An optional `slm_port` connects the single-drone planner to a local model server. The original ArduPilot and AirSim flags select the same shared `FlightBackend` interface.
 
 `CommandHandler` and `FlightManager` resolve and check registered calls before emitting internal `Step` values. Neither the model nor its JSON reaches the flight controller. `stop`, `land`, and safe `rtl` retain the immediate route. ArduPilot and PX4 require the matching multicopter autopilot heartbeat. AirSim SimpleFlight is an RPC simulator with no MAVLink autopilot heartbeat. DronePy verifies the chosen vehicle's explicit `VehicleType` and `SimMode` through the simulator's live settings RPC, then requires fresh simulator state. [AirSim RPC API](https://microsoft.github.io/AirSim/api_docs/html/_modules/airsim/client.html)

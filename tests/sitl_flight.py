@@ -1,6 +1,7 @@
 """Live simulator regression scenarios for the shared flight contract."""
 
 import argparse
+import asyncio
 import json
 import re
 import select
@@ -376,7 +377,45 @@ def cli_flight(port, slm_port=None, config=None):
                 cli.kill()
 
 
-def run(binary, name, port, slm_port=None):
+async def tui_flight(port, screenshot):
+    from tests.test_tui import see, submit
+    from dronepy.flight.simulator_config import SimulatorConfig
+    from dronepy.flight.tui_worker import Target
+    from dronepy.tui import DroneTUI
+
+    connection = SimulatorConfig("ardupilot", port, PLACES)
+    ui = DroneTUI(Target("SITL", "ArduCopter", "Rules only", connection.connect,
+                         FlightSettings.load(connection.places)), splash=False)
+    async with ui.run_test(size=(80, 24)) as pilot:
+        def ready_to_preview():
+            t = ui.view.telemetry
+            return (t is not None and t.home_confirmed and t.position_ok and t.gps_fix >= 3
+                    and t.fresh(time.monotonic(), "heartbeat", "gps", "position", "ekf", "battery", "home", "fence"))
+
+        await see(ready_to_preview, "fresh ArduCopter telemetry in Textual", timeout=65)
+        await submit(ui, pilot, "Please Take Off to 5 m.")
+        await see(lambda: ui.preview_token is not None, "Textual takeoff preview", timeout=10)
+        assert not ui.view.telemetry.armed
+        print("PASS Textual showed the original request and preview while ArduCopter remained disarmed", flush=True)
+        if screenshot is not None:
+            screenshot.parent.mkdir(parents=True, exist_ok=True)
+            with screenshot.open("x", encoding="utf-8") as output:
+                output.write(ui.export_screenshot(title="DronePy | ArduCopter SITL"))
+            print(f"Saved Textual screenshot: {screenshot}", flush=True)
+        await pilot.press("ctrl+y")
+        await see(lambda: ui.view.telemetry.armed and ui.view.telemetry.altitude_m >= 4.3 and not ui.view.current_step,
+                  "confirmed takeoff complete", timeout=45)
+        print(f"PASS Textual Ctrl+Y confirmed takeoff; ArduCopter reached {ui.view.telemetry.altitude_m:.1f} m", flush=True)
+        await pilot.press("f3")
+        await see(lambda: ui.view.telemetry.mode == "LAND", "Textual F3 entered LAND", timeout=15)
+        await see(lambda: not ui.view.telemetry.armed, "ArduCopter landed and disarmed", timeout=45)
+        print("PASS Textual F3 landed and disarmed ArduCopter", flush=True)
+    ui.flight.thread.join(timeout=5)
+    assert not ui.flight.thread.is_alive()
+    print("PASS Textual session closed its controller connection", flush=True)
+
+
+def run(binary, name, port, slm_port=None, screenshot=None):
     with tempfile.TemporaryDirectory(prefix="dronepy-sitl-") as temporary:
         directory = Path(temporary)
         log = directory / "arducopter.log"
@@ -395,6 +434,8 @@ def run(binary, name, port, slm_port=None):
                     companion_crash(port, directory)
                 elif name == "cli":
                     cli_flight(port, slm_port)
+                elif name == "tui":
+                    asyncio.run(tui_flight(port, screenshot))
                 else:
                     adapter = ArduCopterSITL(port)
                     print(f"SITL {name}: connected on TCP {port}", flush=True)
@@ -457,7 +498,8 @@ def main():
     parser.add_argument("--port", type=int, default=25763)
     parser.add_argument("--slm-port", type=int, help="Use the local model server for the CLI scenario")
     available = ("flight", "telemetry", "crash", "fence", "battery", "cli")
-    parser.add_argument("--scenario", choices=(*available, "relative"), action="append")
+    parser.add_argument("--scenario", choices=(*available, "relative", "tui"), action="append")
+    parser.add_argument("--screenshot", type=Path, help="Write a new SVG in the Textual SITL scenario")
     args = parser.parse_args()
     if args.child:
         crash_child(int(args.child[0]), Path(args.child[1]), args.px4_listener)
@@ -471,7 +513,7 @@ def main():
         parser.error("--binary is required")
     scenarios = args.scenario or available
     for index, scenario in enumerate(scenarios):
-        run(args.binary.resolve(), scenario, args.port + index * 10, args.slm_port)
+        run(args.binary.resolve(), scenario, args.port + index * 10, args.slm_port, args.screenshot)
 
 
 if __name__ == "__main__":

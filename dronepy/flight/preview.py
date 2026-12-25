@@ -9,11 +9,14 @@ from uuid import uuid4
 PREVIEW_WARNING = "Only these steps will run. Check that nothing you asked for is missing."
 
 
-def request_line(instruction):
-    # Show control characters visibly so the request cannot rewrite the preview.
-    visible = "".join(char if char.isprintable() or category(char) == "Zs" else ascii(char)[1:-1]
-                      for char in instruction)
-    return f"Original request: {visible}"
+def visible_text(text, *, ascii_only=False):
+    # Show control characters visibly so untrusted text cannot rewrite the terminal.
+    return "".join(char if (char.isprintable() or category(char) == "Zs") and (not ascii_only or char.isascii())
+                   else ascii(char)[1:-1] for char in text)
+
+
+def request_line(instruction, *, ascii_only=False):
+    return f"Original request: {visible_text(instruction, ascii_only=ascii_only)}"
 
 
 def write_web_preview(directory, instruction, steps):

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 
 from .planner.interfaces import NullPlanner
 from .runtime import DroneRuntime
@@ -9,6 +10,15 @@ from .schemas import MissionRequest
 
 
 def main() -> None:
+    if sys.argv[1:2] == ["tui"]:
+        try:
+            from .tui import run_tui
+        except ModuleNotFoundError as exc:
+            if exc.name != "textual":
+                raise
+            raise SystemExit('Install the terminal interface with python -m pip install ".[tui]"') from exc
+        run_tui(sys.argv[2:])
+        return
     parser = argparse.ArgumentParser(description="DronePy runtime scaffold")
     parser.add_argument("request", nargs="?", help="Mission request text")
     parser.add_argument("--config", default="config.json", help="Path to the DronePy config file")
